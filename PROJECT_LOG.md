@@ -141,6 +141,7 @@ quick CPU smoke test                      trains, checkpoints every epoch
 analysis + figures      ◄─ modal volume get ─  logs, metrics, checkpoints
 report / GUI demo
 ```
+Long jobs use `modal deploy` + `.spawn()` instead of `modal run`, so they keep running when the laptop sleeps (see section 9, Phase 2a).
 
 ---
 
@@ -161,7 +162,9 @@ Folder: `Desktop\Selims DL project` (moved from `Documents\residual_research` on
 |---|---|
 | `gpu_check.py` | Starts a T4 container on Modal and prints Python, PyTorch, CUDA and GPU name/VRAM; runs a test matrix multiply |
 | `requirements-local.txt` | Laptop packages (only `modal` for now) |
-| `requirements.txt` | Training-container packages, pinned to the versions verified by the GPU check (torch 2.15.0, torchvision 0.29.2, numpy 2.4.6, pillow 13.0.0) |
+| `requirements.txt` | Training-container packages, pinned to the versions verified by the GPU check (torch 2.15.0, torchvision 0.29.2, numpy 2.4.6, pillow 13.0.0); scipy 1.17.1 added in Phase 2 (needed to read SVHN) |
+| `experiments/download_datasets.py` | Downloads CIFAR-10, CIFAR-100 and SVHN into the Modal Volume, checks MD5 and image/label counts; commands `launch`, `status`, `collect` (see section 9) |
+| `results/summaries/dataset_manifest.json` | Verified sizes, class counts and checks for every split, with the source URLs |
 
 ### Git and folder structure (6 December 2026)
 Git repository initialised on branch `main` (not yet committed). Empty folders created, each holding a `.gitkeep` so git tracks it; code files are added one phase at a time.
@@ -188,7 +191,7 @@ Git repository initialised on branch `main` (not yet committed). Empty folders c
 
 ## 9. Current status and next steps
 
-**Status:** Phase 0, GPU check **passed** (6 December 2026).
+**Status:** Phase 2a done: datasets downloaded and verified (6 December 2026, see below). Phase 0 GPU check **passed**.
 
 **Local environment:**
 - `.venv` built with **Python 3.12.10** (Python 3.15 is also installed but was avoided because it is too new for some dependencies; the laptop's Python does not need to match the container's).
@@ -218,6 +221,49 @@ The closing message "Timed out waiting for final app logs" is a harmless client 
 - [ ] Number of group members
 
 **After the GPU check passes:** pin package versions → set up GitHub repo and folder structure → download datasets into a Modal Volume → Phase 1 (paper study).
+
+### Phase 2a: datasets downloaded and verified (6 December 2026)
+
+**Result: all three datasets passed every check.** They are on the Modal Volume `resnet-research` under `data/cifar10`, `data/cifar100` and `data/svhn`. Summary in `results/summaries/dataset_manifest.json`.
+
+| Dataset / split | Images (official) | Class counts (min-max) | Checks |
+|---|---|---|---|
+| CIFAR-10 train | 50,000 (50,000) | 5,000-5,000 | all PASS |
+| CIFAR-10 test | 10,000 (10,000) | 1,000-1,000 | all PASS |
+| CIFAR-100 train | 50,000 (50,000) | 500-500 | all PASS |
+| CIFAR-100 test | 10,000 (10,000) | 100-100 | all PASS |
+| SVHN train | 73,257 (73,257) | 4,659-13,861 | all PASS |
+| SVHN test | 26,032 (26,032) | 1,595-5,099 | all PASS |
+
+Checks: MD5 against torchvision's published checksum, count equals the official count, one label per image, images are uint8 32×32×3, labels in range, every class present.
+
+**Note for later:** SVHN is **imbalanced** (the most common digit has about 3× as many training images as the rarest), unlike CIFAR, which is perfectly balanced. Accuracy alone can hide this, so SVHN results should also report per-class or balanced accuracy, and the train/validation split must be stratified.
+
+**Sources:**
+- SVHN came from the official Stanford server (`ufldl.stanford.edu/housenumbers`). The 531,131-image "extra" split was deliberately not used.
+- CIFAR-10 and CIFAR-100 came from Hugging Face copies: `datasets/MIT-OL-AI-D/cifar-10-python` and `datasets/nakroy/cifar100-python`. The official Toronto server (`cs.toronto.edu/~kriz`) sends only about 30-60 KB/s, roughly an hour per file. The copies were accepted only because their MD5 equals the official checksum (`c58f3010…` for CIFAR-10, `eb9058c3…` for CIFAR-100), so they are byte-for-byte the official files; only the server differs.
+
+**Every attempt, including the failed ones:**
+
+| # | Launched (UTC) | How | Outcome | Cause |
+|---|---|---|---|---|
+| 1 | 16:59 | `modal run`, one function, torchvision's own downloader | **Cancelled** after 16 min, with CIFAR-10 31% done | Laptop went into Modern Standby at 23:14 local time and Windows turned off Wi-Fi at 23:14:41. Modal cancelled the job 79 s later (17:16:00 UTC) because the laptop client had disappeared. |
+| 2 | 17:18 | `modal run --detach`, three datasets in parallel with `.map`, curl with resume | SVHN passed; **CIFAR cancelled** | A laptop-side error (`DeserializationError`): the result contained a PyTorch version object, which cannot be read without PyTorch on the laptop. The crash stopped the app and cancelled the CIFAR downloads. Fixed with `str(...)`. |
+| 3 | 17:22 | Same as 2 | SVHN passed again (reused files); **CIFAR cancelled** | Laptop sleep again: Wi-Fi off at 23:23:24, cancellation 100 s later (17:25:04 UTC). Attempts 2 and 3 briefly overlapped, so both may have written the CIFAR partial files. |
+| 4 | 17:35 | **`modal deploy` + `.spawn()`** (job owned by Modal, not the laptop); the partial CIFAR files were deleted first | Ran fine with the laptop disconnected; **cancelled by us** at 17:47 | Deliberately stopped to switch CIFAR to the faster Hugging Face copies. The partial files (42 MB each) were deleted. |
+| 5 | 17:49 | Same as 4, CIFAR from Hugging Face | **All passed** in under a minute: CIFAR-10 170.5 MB in 0.3 min, CIFAR-100 169.0 MB in 0.1 min, SVHN files reused | n/a |
+
+**Lesson (applies to all training runs):** a job started with `modal run`, even with `--detach`, is owned by the laptop. If the laptop sleeps (on battery after 3 minutes), Modal cancels the job. Long jobs are therefore installed with `modal deploy` and started with `.spawn()`, and their results are written to the Volume. The laptop can then sleep or be switched off.
+
+**How to rerun the download:**
+```
+modal deploy experiments/download_datasets.py
+python experiments/download_datasets.py launch cifar10 cifar100 svhn
+python experiments/download_datasets.py status
+python experiments/download_datasets.py collect
+```
+
+**Next:** Phase 2b, the train/validation split. This is stratified, with normalisation statistics computed from the training part only, and the split indices are saved with a fixed seed.
 
 ---
 

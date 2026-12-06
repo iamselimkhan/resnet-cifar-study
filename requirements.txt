@@ -10,3 +10,7 @@ torch==2.15.0
 torchvision==0.29.2
 numpy==2.4.6
 pillow==13.0.0
+
+# Added in Phase 2: torchvision needs scipy to read SVHN's .mat files.
+# 1.17.1 is the newest scipy with wheels for Python 3.11 (1.18 dropped 3.11).
+scipy==1.17.1
