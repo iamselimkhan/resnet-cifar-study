@@ -564,8 +564,9 @@ def cmd_gate3() -> None:
         if e.path.split("/")[-1].startswith("gate3-"):
             vol.remove_file(e.path, recursive=True)
 
-    # (a) cancel and resume: ResNet-20, 6 epochs on 12,800 images, checkpoint after every epoch
-    a = make("gate3", "cifar10", 20, True, epochs=6, n_train=12800, ckpt_every_s=0)
+    # (a) cancel and resume: ResNet-56, 10 full epochs (~11 s each), checkpoint after every epoch.
+    # (A first version used 6 short epochs; the run finished before the cancel arrived, so it tested nothing.)
+    a = make("gate3", "cifar10", 56, True, epochs=10, ckpt_every_s=0)
     a["id"] = "gate3-cancel-" + a["id"]
     a.update(git=commit, timeout_s=1800)
     call = f.with_options(timeout=1800).spawn(a)
@@ -576,6 +577,8 @@ def cmd_gate3() -> None:
         done = max((q["epoch"] for q in p if q["epoch_end"]), default=0) if p else 0
         if done >= 2:
             break
+        if p and done >= a["epochs"] - 2:
+            raise SystemExit("(a) the run got too far before the cancel; the test would prove nothing")
         if time.time() - t > 900:
             raise SystemExit("(a) no progress in 15 minutes")
         time.sleep(5)
@@ -589,8 +592,9 @@ def cmd_gate3() -> None:
                             "cancelled_after_epoch": done, "status": res["status"], "resumes": res["resumes"],
                             "epochs": eps, "val_err": [h["val_err"] for h in res["history"]], "returned": r}
 
-    # (b) own time limit: ResNet-8, 80 full epochs (~4 s each), limit 420 s -> must stop early with 'timeout'
-    b = make("gate3", "cifar10", 8, True, epochs=80)
+    # (b) own time limit: ResNet-20, 80 full epochs (~4.4 s each = ~350 s of training) with a 420 s limit; the
+    # trainer stops 180 s before the limit, so it must save and report 'timeout'. (ResNet-8 was too fast.)
+    b = make("gate3", "cifar10", 20, True, epochs=80)
     b["id"] = "gate3-limit-" + b["id"]
     b.update(git=commit, timeout_s=420)
     print("(b) started with a 420 s limit...")

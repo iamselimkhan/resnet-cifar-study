@@ -1,0 +1,54 @@
+{
+ "git": "461540c8501ba5d553c94115de1bff09b440428a",
+ "utc": "2026-12-06T19:25:12+00:00",
+ "cancel_resume": {
+  "ok": false,
+  "cancelled_after_epoch": 2,
+  "status": "finished",
+  "resumes": 0,
+  "epochs": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "val_err": [
+   67.36,
+   59.42000000000001,
+   54.96,
+   57.71999999999999,
+   46.78,
+   46.8
+  ],
+  "returned": {
+   "id": "gate3-cancel-cifar10-res20-bn-relu-he-lr0.1-e6-s0",
+   "status": "finished",
+   "reason": "",
+   "epochs_done": 6,
+   "final_val_err": 46.8,
+   "best_val_err": 46.78
+  }
+ },
+ "deadline_resume": {
+  "ok": false,
+  "first": {
+   "id": "gate3-limit-cifar10-res8-bn-relu-he-lr0.1-e80-s0",
+   "status": "finished",
+   "reason": "",
+   "epochs_done": 80,
+   "final_val_err": 13.560000000000006,
+   "best_val_err": 13.380000000000003
+  },
+  "second": {
+   "id": "gate3-limit-cifar10-res8-bn-relu-he-lr0.1-e80-s0",
+   "status": "finished",
+   "reason": "",
+   "epochs_done": 80,
+   "final_val_err": 13.560000000000006,
+   "best_val_err": 13.380000000000003
+  },
+  "resumes": 0
+ }
+}

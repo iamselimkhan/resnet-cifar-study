@@ -443,6 +443,28 @@ Files: `models/cifar_resnet.py`, `models/vit.py`, `training/data.py`, `training/
 - `retries=0` (a crash is a bug to look at), T4, 2 CPU, 6 GiB, up to 10 runs at once, per-run time limit 2.5 × forecast + 10 min (max 6 h).
 - **Budget guard (amended):** I cannot set the Modal spending limit (it is an account setting), so the launcher refuses any launch where *billed so far + forecast of runs in flight or launched in the last 3 h + forecast of the new runs* exceeds $24. The bill is read with `modal billing report` (daily before today, hourly today).
 
+### Gate results (7 December 2026)
+
+**Gate 1 (unit tests on a T4): all 14 passed** (`results/summaries/gate1.json`). The checks: splits, parameter counts match the paper's Table 6, layer counts, zero-conv block = shortcut, init, probe = autograd with no side effects, LR schedule, augmentation, evaluation counts, resume gives the same model, probe file, divergence detected, trainer never loads the test set, ViT and ablation options train. Modal's per-call time limit also works: a 30 s limit stopped a 120 s job after 34 s.
+
+**Gate 2 (smoke runs): 25 of 27 passed; 2 failed** (`results/summaries/gate2_smoke.json`). These were 2-epoch runs on 1,280 images, plus one-epoch timings on full data.
+- **FAILED: `smoke-cifar100-plain110` and `smoke-svhn-plain110`**, status "diverged: every step was skipped by the AMP scaler". The plain-164 timing run failed the same way over a full 351-step epoch.
+- Measured seconds per epoch (T4, AMP, including probe and validation): ResNet-80 15.6, ResNet-164 31.1, plain-164 28.0, ResNet-56 with BN 11.1, GELU 11.7, tanh 11.6, LN 15.7, GN 16.5, ViT 10.6. The forecast now uses these.
+
+**Gate 5 (AMP vs float32, 5 epochs on full CIFAR-10).** It was widened to find the cause of the Gate 2 failure.
+
+| Run | AMP | float32 |
+|---|---|---|
+| plain-56 | finished, val err 62.46% | finished, val err 62.14% |
+| plain-110 | diverged (350 of 351 steps skipped, then non-finite loss) | **finished**, val err 89.62% |
+| ResNet-56, no norm | diverged (loss 10,474 at init) | diverged (non-finite weights) |
+| plain-164 | not run | in progress at the time of writing |
+
+- **Cause:** the float32 probe at initialisation shows a first-layer gradient norm of about **2.9 × 10⁵ for plain-110**, against 185 for plain-56. This is the exploding-gradient effect of deep plain BN networks. It is real and part of what R5 measures, but float16 cannot hold it. The first step overflows, the AMP scale falls to 0 and training stops. In float32 the same network trains with finite numbers (it just learns very little: 89.6% error after 5 epochs).
+- **ResNet-56 without normalisation diverges at LR 0.1 in both precisions.** This is a genuine result for the R4 ablation, not a bug.
+- **Fix (decision D): a float16 guard in the trainer.** Before the first step of a fresh run, the float32 probe measures the weight gradients. If any weight's gradient norm exceeds 10⁴, the run trains in float32. The result records `amp_used: false` and the reason in `amp_note`. The threshold sits between 185 (plain-56, where AMP and float32 agree) and 2.9 × 10⁵ (plain-110). The forecast assumes float32 (× 2.27 time) for plain nets deeper than 56 and for runs without normalisation. Step costs after the change: step 1 $1.43, step 2 $4.94, step 3 $6.60, ViT $0.25.
+- **Launcher bug found and fixed:** Modal's `get(timeout=…)` raises Python's built-in `TimeoutError` (not `modal.exception.TimeoutError`) while a job is still running. `status` reported running jobs as "crashed", and Gate 3's wait loop stopped. Both now treat it as "still running". Gate 3 now deletes its old run folders before it starts.
+
 ---
 
 ## 10. Working rules (from the master prompt)
