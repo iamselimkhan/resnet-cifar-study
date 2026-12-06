@@ -239,6 +239,12 @@ PER_EPOCH_OVERHEAD_S = 1.5     # validation pass + one float32 probe
 STARTUP_S = 40
 
 
+def likely_fp32(s: dict) -> bool:
+    """Runs the trainer's float16 guard is expected to switch to float32 (gate 5: plain-110 and no-norm
+    ResNet-56 have weight-gradient norms above 1e4 at initialisation; plain-56 does not). Forecast only."""
+    return s.get("model") != "vit" and ((not s["residual"] and s["depth"] > 56) or s.get("norm") == "none")
+
+
 def epoch_seconds(s: dict) -> float:
     if s.get("model") == "vit":
         base = EXTRA_S["vit"]
@@ -253,7 +259,7 @@ def epoch_seconds(s: dict) -> float:
         base *= NORM_FACTOR[s.get("norm", "bn")] * (1 if s["residual"] else PLAIN_FACTOR)
         if s.get("act") in ("gelu", "tanh"):
             base *= 1.05  # gate 2: GELU 11.66 s, tanh 11.57 s vs ReLU 11.06 s per epoch (ResNet-56)
-    if s.get("amp") is False:
+    if s.get("amp") is False or likely_fp32(s):
         base *= FP32_FACTOR
     return base * TRAIN_SIZE[s["dataset"]] / 45_000 + PER_EPOCH_OVERHEAD_S
 
@@ -294,7 +300,7 @@ def _call_state(call_id: str) -> str:
         return "returned"
     except modal.exception.FunctionTimeoutError:
         return "killed: time limit"
-    except modal.exception.TimeoutError:
+    except (modal.exception.TimeoutError, TimeoutError):  # get(timeout=0) raises the builtin one: still running
         return "running"
     except Exception as e:
         return f"crashed: {type(e).__name__}: {str(e)[:200]}"
@@ -539,7 +545,7 @@ def _wait(call, poll_s: int = 10, limit_s: int = 3600):
             return call.get(timeout=poll_s)
         except modal.exception.FunctionTimeoutError:
             raise
-        except modal.exception.TimeoutError:
+        except (modal.exception.TimeoutError, TimeoutError):  # builtin one from get(timeout=...)
             continue
     raise SystemExit("gave up waiting")
 
@@ -553,6 +559,10 @@ def cmd_gate3() -> None:
     vol = modal.Volume.from_name(VOLUME_NAME)
     f = fn("train_run")
     out = {"git": commit, "utc": _now()}
+
+    for e in vol.listdir("runs"):  # start from nothing: earlier gate 3 attempts may have left files
+        if e.path.split("/")[-1].startswith("gate3-"):
+            vol.remove_file(e.path, recursive=True)
 
     # (a) cancel and resume: ResNet-20, 6 epochs on 12,800 images, checkpoint after every epoch
     a = make("gate3", "cifar10", 20, True, epochs=6, n_train=12800, ckpt_every_s=0)

@@ -16,6 +16,12 @@ status is one of
              or every step of an epoch was skipped by the AMP scaler. Not retried: it is a result.
   timeout    the container's time limit was close; the checkpoint is saved, relaunch to resume.
 
+float16 guard: before the first step of a fresh run with amp=True, the probe (float32) measures the weight
+gradients at initialisation. If any weight's gradient norm exceeds AMP_GRAD_LIMIT the run trains in float32
+instead (result: "amp_used": false and "amp_note"). Gate 2 and 5 showed why: plain-110 has a first-layer
+gradient norm of about 3e5 at initialisation (plain-56: 185), which float16 cannot hold, so the AMP scaler
+skipped every step. The exploding gradient itself is part of what this project measures; float16 must not hide it.
+
 Only training and validation data are used here. The test set is never loaded in this file.
 """
 import json
@@ -26,6 +32,8 @@ import time
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+
+AMP_GRAD_LIMIT = 1e4  # weight-gradient norm at initialisation above which a run uses float32
 
 from models.cifar_resnet import CifarResNet
 from models.vit import ViT
@@ -215,7 +223,6 @@ def train(spec: dict, out_dir: str, commit=lambda: None, deadline: float | None 
     torch.manual_seed(s["seed"])
     model = build_model(s, d["num_classes"]).to(device).to(memory_format=torch.channels_last)
     opt = make_optimizer(model, s)
-    scaler = torch.amp.GradScaler("cuda", enabled=s["amp"])
     params = [p for p in model.parameters()]
     n_params = sum(p.numel() for p in params)
 
@@ -231,14 +238,27 @@ def train(spec: dict, out_dir: str, commit=lambda: None, deadline: float | None 
             raise RuntimeError("checkpoint was made with a different spec; refusing to resume")
         model.load_state_dict(ck["model"])
         opt.load_state_dict(ck["opt"])
-        scaler.load_state_dict(ck["scaler"])
         epoch, it, history, probes = ck["epoch"], ck["it"], ck["history"], ck["probes"]
         resumed_from = epoch
+        use_amp, amp_note = ck["use_amp"], ck["amp_note"]
+    elif s["amp"]:
+        worst = max(v[0] for v in probe(model, probe_x, probe_y)["params"].values())
+        use_amp = math.isfinite(worst) and worst <= AMP_GRAD_LIMIT
+        amp_note = "" if use_amp else (f"float32 used: a weight gradient norm at initialisation was {worst:.3g} "
+                                       f"(limit {AMP_GRAD_LIMIT:g}), too large for float16 training")
+    else:
+        use_amp, amp_note = False, ""
+    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    if resumed_from is not None:
+        scaler.load_state_dict(ck["scaler"])
+    if amp_note:
+        print(f"[{s['id']}] {amp_note}", flush=True)
     resumes = (history[-1].get("resumes", 0) if history else 0) + (resumed_from is not None)
 
     def save_ckpt():
         _atomic_save({"model": model.state_dict(), "opt": opt.state_dict(), "scaler": scaler.state_dict(),
-                      "epoch": epoch, "it": it, "history": history, "probes": probes, "spec_core": _core(s)},
+                      "epoch": epoch, "it": it, "history": history, "probes": probes, "spec_core": _core(s),
+                      "use_amp": use_amp, "amp_note": amp_note},
                      ckpt_path)
         _atomic_save(probes, f"{out_dir}/probes.json", as_json=True)
         commit()
@@ -259,7 +279,7 @@ def train(spec: dict, out_dir: str, commit=lambda: None, deadline: float | None 
                "train_size": n, "val_size": len(d["x_val"]), "data_load_s": round(data_s, 2),
                "wall_s_this_call": round(time.time() - t_start, 1),
                "train_s_total": round(sum(h["epoch_s"] for h in history), 1),
-               "resumes": resumes, "history": history, "spec": s}
+               "resumes": resumes, "amp_used": use_amp, "amp_note": amp_note, "history": history, "spec": s}
         _atomic_save(res, result_path, as_json=True)
         commit()
         return res
@@ -288,7 +308,7 @@ def train(spec: dict, out_dir: str, commit=lambda: None, deadline: float | None 
             lr = lr_at(it, total_iters, s)
             for pg in opt.param_groups:
                 pg["lr"] = lr
-            with torch.autocast("cuda", dtype=torch.float16, enabled=s["amp"]):
+            with torch.autocast("cuda", dtype=torch.float16, enabled=use_amp):
                 out = model(xb)
                 loss = F.cross_entropy(out.float(), yb)
             opt.zero_grad(set_to_none=True)
@@ -309,7 +329,7 @@ def train(spec: dict, out_dir: str, commit=lambda: None, deadline: float | None 
         epoch += 1
         stats = torch.stack([loss_sum, correct, nonfinite, skipped, gn_sum, gn_max]).tolist()
         params_finite = bool(torch.stack([torch.isfinite(p).all() for p in params]).all().item())
-        v = evaluate(model, d["x_val"], d["y_val"], mean, std, d["num_classes"], s["amp"])
+        v = evaluate(model, d["x_val"], d["y_val"], mean, std, d["num_classes"], use_amp)
         ok_steps = ipe - stats[2]
         last_epoch_s = time.time() - t_ep
         history.append({
@@ -319,7 +339,7 @@ def train(spec: dict, out_dir: str, commit=lambda: None, deadline: float | None 
             "val_err": v["err"], "val_loss": v["loss"], "val_class_correct": v["class_correct"],
             "nonfinite_loss_steps": int(stats[2]), "amp_skipped_steps": int(stats[3]),
             "grad_norm_mean": stats[4] / max(1, ipe - stats[3]), "grad_norm_max": stats[5],
-            "amp_scale": scaler.get_scale() if s["amp"] else None,
+            "amp_scale": scaler.get_scale() if use_amp else None,
             "epoch_s": round(last_epoch_s, 2), "resumes": resumes})
         print(f"[{s['id']}] epoch {epoch}/{s['epochs']}  train_err {history[-1]['train_err']:.2f}  "
               f"val_err {v['err']:.2f}  loss {history[-1]['train_loss'] if ok_steps else 'nan'}  "

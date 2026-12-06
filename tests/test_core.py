@@ -218,6 +218,17 @@ def test_divergence_is_detected():
     assert r["status"] == "diverged", r["status"]
 
 
+def test_float16_guard():
+    """Plain-110 explodes gradients at initialisation: the run must switch itself to float32 (gate 2/5)."""
+    for depth, residual, expect in ((110, False, False), (20, True, True)):
+        out = f"{TMP}/amp{depth}{residual}"
+        shutil.rmtree(out, ignore_errors=True)
+        r = T.train(_small(depth=depth, residual=residual, epochs=1, deterministic=False), out)
+        assert r["amp_used"] is expect, (depth, residual, r["amp_used"], r["amp_note"])
+        assert bool(r["amp_note"]) is not expect
+        assert r["history"][-1]["amp_scale"] is None or expect
+
+
 def test_trainer_never_touches_the_test_set():
     src = inspect.getsource(T)
     assert "load_test" not in src and "train=False" not in src and "x_test" not in src
