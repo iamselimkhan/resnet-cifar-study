@@ -465,6 +465,13 @@ Files: `models/cifar_resnet.py`, `models/vit.py`, `training/data.py`, `training/
 - **Fix (decision D): a float16 guard in the trainer.** Before the first step of a fresh run, the float32 probe measures the weight gradients. If any weight's gradient norm exceeds 10⁴, the run trains in float32. The result records `amp_used: false` and the reason in `amp_note`. The threshold sits between 185 (plain-56, where AMP and float32 agree) and 2.9 × 10⁵ (plain-110). The forecast assumes float32 (× 2.27 time) for plain nets deeper than 56 and for runs without normalisation. Step costs after the change: step 1 $1.43, step 2 $4.94, step 3 $6.60, ViT $0.25.
 - **Launcher bug found and fixed:** Modal's `get(timeout=…)` raises Python's built-in `TimeoutError` (not `modal.exception.TimeoutError`) while a job is still running. `status` reported running jobs as "crashed", and Gate 3's wait loop stopped. Both now treat it as "still running". Gate 3 now deletes its old run folders before it starts.
 
+**Gate 3 (interruptions), passed on the second version** (`results/summaries/gate3.json`).
+- First version: both tests ran too fast to be interrupted (ResNet-20 on 12,800 images finished all 6 epochs in 25 s, before the cancel; ResNet-8 finished 80 epochs inside 420 s). They tested nothing and were lengthened.
+- (a) Cancel and resume: ResNet-56, 10 epochs, cancelled after epoch 2 and relaunched. It resumed from the checkpoint (`resumes: 1`) and finished with epochs 1–10 exactly once, val err 20.52%. The check wrongly printed FAIL because it still compared against epochs 1–6 from the old version. It was fixed and the saved result re-scored; the run was not repeated.
+- (b) Own time limit: ResNet-20, 80 epochs, 420 s limit. It stopped itself after epoch 37 with status `timeout`, then a relaunch resumed and finished all 80 epochs (`resumes: 1`, final val err 10.12%).
+
+**Launched (7 December 2026):** step 1 (ResNet-20/32/44/56, 182 epochs, seed 0; ResNet-20 doubles as the Gate 4 pilot) and the ViT (100 epochs), before Gate 3 finished, because resume only matters if a run hits its limit. Steps 2 and 3 waited for Gate 3 and the pilot's first epochs.
+
 ---
 
 ## 10. Working rules (from the master prompt)

@@ -588,7 +588,7 @@ def cmd_gate3() -> None:
     r = _wait(f.with_options(timeout=1800).spawn(a))
     res = _read_json(vol, f"runs/{a['id']}/result.json")
     eps = [h["epoch"] for h in res["history"]]
-    out["cancel_resume"] = {"ok": res["status"] == "finished" and res["resumes"] >= 1 and eps == list(range(1, 7)),
+    out["cancel_resume"] = {"ok": res["status"] == "finished" and res["resumes"] >= 1 and eps == list(range(1, a["epochs"] + 1)),
                             "cancelled_after_epoch": done, "status": res["status"], "resumes": res["resumes"],
                             "epochs": eps, "val_err": [h["val_err"] for h in res["history"]], "returned": r}
 

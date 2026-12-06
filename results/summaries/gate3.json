@@ -1,54 +1,63 @@
 {
- "git": "461540c8501ba5d553c94115de1bff09b440428a",
- "utc": "2026-12-06T19:25:12+00:00",
+ "git": "e5f1d2cb0d5ecdc97bed3027ad9f26e5fb1aec58",
+ "utc": "2026-12-06T19:31:52+00:00",
  "cancel_resume": {
-  "ok": false,
+  "ok": true,
   "cancelled_after_epoch": 2,
   "status": "finished",
-  "resumes": 0,
+  "resumes": 1,
   "epochs": [
    1,
    2,
    3,
    4,
    5,
-   6
+   6,
+   7,
+   8,
+   9,
+   10
   ],
   "val_err": [
-   67.36,
-   59.42000000000001,
-   54.96,
-   57.71999999999999,
-   46.78,
-   46.8
+   63.0,
+   64.4,
+   48.839999999999996,
+   39.04,
+   31.58,
+   22.819999999999997,
+   21.9,
+   21.36,
+   20.720000000000006,
+   20.520000000000003
   ],
   "returned": {
-   "id": "gate3-cancel-cifar10-res20-bn-relu-he-lr0.1-e6-s0",
+   "id": "gate3-cancel-cifar10-res56-bn-relu-he-lr0.1-e10-s0",
    "status": "finished",
    "reason": "",
-   "epochs_done": 6,
-   "final_val_err": 46.8,
-   "best_val_err": 46.78
-  }
+   "epochs_done": 10,
+   "final_val_err": 20.520000000000003,
+   "best_val_err": 20.520000000000003
+  },
+  "note": "re-scored on the saved data: the first check compared against range(1, 7), left over from the 6-epoch version; the run itself was not repeated"
  },
  "deadline_resume": {
-  "ok": false,
+  "ok": true,
   "first": {
-   "id": "gate3-limit-cifar10-res8-bn-relu-he-lr0.1-e80-s0",
-   "status": "finished",
-   "reason": "",
-   "epochs_done": 80,
-   "final_val_err": 13.560000000000006,
-   "best_val_err": 13.380000000000003
+   "id": "gate3-limit-cifar10-res20-bn-relu-he-lr0.1-e80-s0",
+   "status": "timeout",
+   "reason": "container time limit; resume from epoch 37",
+   "epochs_done": 37,
+   "final_val_err": 15.359999999999996,
+   "best_val_err": 13.739999999999997
   },
   "second": {
-   "id": "gate3-limit-cifar10-res8-bn-relu-he-lr0.1-e80-s0",
+   "id": "gate3-limit-cifar10-res20-bn-relu-he-lr0.1-e80-s0",
    "status": "finished",
    "reason": "",
    "epochs_done": 80,
-   "final_val_err": 13.560000000000006,
-   "best_val_err": 13.380000000000003
+   "final_val_err": 10.119999999999996,
+   "best_val_err": 9.840000000000003
   },
-  "resumes": 0
+  "resumes": 1
  }
 }
