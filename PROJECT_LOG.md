@@ -105,6 +105,126 @@ ResNet-110 reproduction (with warm-up), depths 164 and 218, full depth sweeps on
 
 The report will state which budget each experiment used.
 
+### Budget plan: $25 total (decided 7 December 2026)
+The user asked for the whole project to cost about **$25** of Modal credit. This replaces the $45–90 estimate in section 6. **All numbers are estimates until the timing step (row 0) is done.** After each phase, the spend is checked with `modal billing report` and the forecast is updated.
+
+Rate assumed: about $0.70 per T4 GPU-hour (GPU $0.59 plus CPU and memory). $25 ≈ 35 GPU-hours.
+
+| # | Experiment | Scope under the $25 plan | Allowance (GPU-h) |
+|---|---|---|---|
+| 0 | **Timing (first)** | 2–3 epochs of ResNet-20, 110 and 218 on **T4 and L4**; choose the GPU with the lower **cost per epoch** | 0.3 |
+| 1 | Paper reproduction | Residual 20/32/44/56 on CIFAR-10, full paper recipe (~164 epochs), seed 0 | 4.5 |
+| 2 | CIFAR-10 depth sweep (R1, R2) | Plain + residual at 8, 14, 20, 32, 44, 56, 110; shorter schedule (~40 epochs); seed 0. Seeds 1 and 2 only for the 20 and 56 pairs. One **residual-218** run, 15–20 epochs, for R2 | 7 |
+| 3 | Cross-dataset (R3) | CIFAR-100 and SVHN; plain + residual at 20, 56, 110; ~40 epochs; seed 0 only | 6 |
+| 4 | Alternative fixes (R4) | One plain/residual pair at the depth where the sweep shows plain failing. Settings: BN / GN / LN / none; He / Xavier / orthogonal init; gradient clipping; 1–2 other activations; zero-init residual; one lower learning rate | 5.5 |
+| 5 | Gradient tracking (R5) | Recorded inside the runs above (about +10% time each) | 2 |
+| 6 | Baselines | Perceptron, MLP, small CNN; HOG + SVM / RF / DT on CPU | 1 |
+| | **Planned** | | **≈ 26 h ≈ $18** |
+| | **Reserve** | Failed runs, reruns, debugging | **≈ 9 h ≈ $7** |
+
+**Rules that protect the budget:**
+- **Scale from measured times.** Each experiment keeps its GPU-hour allowance. After timing, epochs and depth lists are set to fit the allowances, not the other way round.
+- **Checkpoint and resume are mandatory** before any sweep, so a preempted or retried run continues instead of restarting from epoch 0.
+- **Timeout per run ≈ 2× its expected length**, never the 24 h maximum.
+- The user sets a **$25 spending limit** in the Modal dashboard before experiment 1.
+- **Warm-up** at learning rate 0.01 until training error < 80% (He et al. use this for ResNet-110). It is applied to plain and residual at every depth, so the comparison stays fair. The shorter schedule drops the learning rate at 50% and 75% of training.
+- **Run order:** 0 → 1 → 2 → 3 → 4. The depth for the alternative fixes is chosen from what the sweep shows.
+- **Fixed seeds: 0, 1, 2**, chosen now, before any run.
+
+**What is given up, compared with the plan in sections 5 and 6:**
+- Cross-dataset results use **one seed**, so they have no error bars. The CIFAR-10 seed spread (seeds 0–2 at depths 20 and 56) is used as a guide. Only differences clearly larger than that spread will be claimed.
+- Shorter schedule (~40 epochs) for everything except the reproduction. Plain and residual get the identical schedule, so the comparison stays fair, but final accuracies are below the paper's. The report says so.
+- Depth 80 is dropped from the sweep, and 164 is dropped entirely. 218 is kept only as a short "does it train?" run for R2.
+- Dropped: ViT, full sweeps on CIFAR-100 and SVHN, learning-rate sweeps. The **GUI demo stays in**: it needs essentially no GPU time.
+
+**If the measured times come in cheaper, restore in this order:**
+1. Seeds 1–2 for the cross-dataset runs.
+2. Depth 80 in the sweep.
+3. The full 218 run.
+4. Depth 164.
+5. Small ViT.
+
+### Step 0 result: timing test on T4 and L4 (7 December 2026, 00:24 local / 6 Dec 18:24 UTC)
+Script: `experiments/timing_test.py`; raw numbers: `results/summaries/timing_test.json`. Each configuration ran 20 warm-up + 100 timed iterations (batch 128, AMP fp16, data on the GPU, GPU augmentation, 2 CPU cores, 6 GB RAM), extrapolated to an epoch of 45,000 images (352 iterations), plus one timed pass over 5,000 validation images. **These are speed measurements only, not results.** The model is a stand-in with the same layer shapes as the real CIFAR ResNet.
+
+Seconds per training epoch (validation pass adds 0.03–1 s):
+
+| Config | T4 | L4 |
+|---|---|---|
+| Residual 8 / 14 / 20 / 32 / 44 | 2.3 / 3.3 / 4.4 / 6.7 / 9.2 | 2.1 / 3.1 / 4.4 / 7.4 / 8.6 |
+| Residual 56 / 110 / 218 | 11.4 / 21.9 / 42.1 | 10.7 / 20.4 / 40.5 |
+| Plain 56 / 110 | 10.4 / 20.0 | 9.9 / 19.6 |
+| Residual 56, fp32 (no AMP) | 25.9 | 10.3 |
+| Residual 56 + per-layer gradient norms every step | 11.5 | 11.3 |
+| Residual 56, GroupNorm | 16.5 | 11.4 |
+| Residual 56, no normalisation | 7.6 | 5.8 |
+
+Container start-up 12–14 s, data loading 1.5–2 s. Peak GPU memory 1.3 GB (depth 218), far below 16 GB.
+
+**Findings:**
+- Plain and residual nets cost the same (plain is ~5–10% faster; the shortcut add is the only difference).
+- Gradient tracking costs about **1%** extra, not the 10% assumed, so it can be switched on in every run.
+- AMP is essential on the T4 (fp32 is 2.3× slower); on the L4 it makes little difference.
+- The two GPUs are almost equally fast for this model, so the **T4 is cheaper per epoch** → **use T4**.
+
+**Actual bill for the test (Modal billing report):** $0.057 in total (T4 $0.020, L4 $0.027, CPU $0.007, memory $0.004). The CPU + memory charge matched the list-price calculation ($0.143/h); the GPU charge was ~10% *below* it, so the forecast below is slightly conservative.
+
+**Forecast for the $25 plan, measured bottom-up** (each run = epochs × (train + validation time), SVHN ×1.465 for its larger training split, + 15 s start-up; T4 at $0.733/h incl. CPU and memory):
+
+| Step | Runs | T4 GPU-h | Cost |
+|---|---|---|---|
+| 1 Reproduction (164 epochs) | 4 | 1.5 | $1.09 |
+| 2 Depth sweep (incl. seeds 1–2, res-218 for 20 epochs) | 23 | 2.3 | $1.68 |
+| 3 Cross-dataset | 12 | 2.1 | $1.52 |
+| 4 Alternative fixes (assumed at depth 56) | 19 | 2.6 | $1.88 |
+| 5 Gradient-tracking reruns (20/56/110) | 6 | 0.85 | $0.62 |
+| 6 Baselines | n/a | ~1 (assumed, not timed) | ~$0.73 |
+| **Total** | **64** | **≈ 10.3** | **≈ $7.50** |
+
+On the L4 the same plan would be 8.7 GPU-h, $8.20.
+
+**Assumptions still in this forecast (not measured):** the 45,000/5,000 split (Phase 2b); Step 4's depth (56); LN costs the same as GN; activation, init, clipping and LR variants cost the same as the baseline; baselines ~1 GPU-h; the short timing window reflects a full run (no slowdown from GPU heat, checkpoint saving or logging). A **+30% margin** for these and for failed or repeated runs gives about **13 GPU-h ≈ $10**.
+
+**Consequence:** the planned work needs about **$10 of the $25**, leaving roughly $15.
+
+### Restored scope (decided by the user, 7 December 2026)
+All five dropped items are added back. Extra cost from the measured T4 times: depths 80 and 164 were interpolated from the depths on either side; the ViT figure is a guess until it is timed.
+
+| Added back | Extra GPU-h | Extra cost |
+|---|---|---|
+| Seeds 1–2 for the CIFAR-100 and SVHN runs (24 runs) | 4.1 | $3.03 |
+| Depth 80 in the sweep, plain + residual | 0.4 | $0.26 |
+| Residual-218 at the full 164 epochs (instead of 20) | 1.7 | $1.26 |
+| Basic-164, plain + residual, 40 epochs | 0.7 | $0.52 |
+| Small ViT | ~1–2 | ~$0.75–1.50 (guess) |
+| **Total extra** | **≈ 8** | **≈ $6 (≈ $8 with 30% margin)** |
+
+**New forecast: about $14 planned, about $18 with the margin, out of $25.**
+
+### Checks before any full run ("gates")
+Asked for by the user: everything must be checked before the long runs. No full run starts until every gate passes and the results have been shown to the user.
+
+1. **Unit tests** (in the same Modal container used for training):
+   - The split is stratified, disjoint and the same every time.
+   - Normalisation statistics come from the training part only.
+   - Plain and residual have equal parameter counts, matching the paper's table.
+   - The gradient tracker matches values worked out by hand on a tiny network.
+   - The learning-rate schedule and warm-up give the right values at each step.
+2. **Smoke run:** every distinct variant × dataset, and the deepest net, on a small subset for 2 epochs, including saving a checkpoint and resuming from it. Depths 80 and 164 and the ViT are timed here, because they were not measured in step 0.
+3. **Kill-and-resume test on Modal:** cancel a run in the middle, relaunch it, and confirm it continues from its checkpoint instead of restarting.
+4. **Pilot:** one full ResNet-20 reproduction (~12 min). Its error is compared with the paper's 8.75%, and its speed with the timing test. If it is more than ~20% slower, the forecast is redone before launching.
+5. **AMP check:** a deep plain net and the no-normalisation net, a few epochs each in fp32 and in AMP. Their outcomes and gradient sizes are compared. If they differ, that group runs in fp32, because fp16 must not cause the failure we attribute to depth. AMP is a deviation from the paper and is reported as one.
+
+**Safety rules for the full runs:**
+- A run that diverges (NaN loss) is a result, not a crash. It is recorded as "diverged" and stops normally, so automatic retries do not rerun it and waste credit.
+- Checkpoints are saved by wall-clock time (about every 5 minutes), not every epoch, so saving does not slow the runs.
+- Each run has its own time limit of about 2× its expected length.
+- The launcher writes the full list of runs first, with fixed run IDs. It skips runs that are finished or still running, so relaunching never pays twice. Each run writes only to its own folder.
+- The trainer cannot read the test set. A separate final step evaluates the test set once.
+- The launch only goes ahead when every gate is green and the user has confirmed the $25 spending limit is set in Modal. Runs are launched one experiment at a time, and the bill is checked against the forecast after each.
+
+**What the gates cannot promise:** they catch crashes, resume bugs and cost overruns. They cannot guarantee that the results will look like the paper's.
+
 ---
 
 ## 6. Compute platform
@@ -121,11 +241,11 @@ The report will state which budget each experiment used.
 - **Default function timeout is 5 minutes.** Always set `timeout=` (maximum 24 hours).
 - GPU containers can be preempted, so **checkpoint and resume are mandatory**.
 - Persist checkpoints and results on a **Modal Volume** and call `vol.commit()`.
-- Launch long jobs with `modal run --detach` so they survive closing the laptop.
+- ~~Launch long jobs with `modal run --detach` so they survive closing the laptop.~~ **Corrected 6 December 2026:** `modal run --detach` did *not* survive the laptop sleeping. Long jobs use `modal deploy` + `.spawn()` instead (see section 9, Phase 2a).
 - Starter plan allows up to 10 GPUs at once, so many runs can go in parallel.
 
 ### Budget estimate (to be checked by timing)
-Roughly 70–130 T4 GPU-hours in total, about **$45–$90**. Ways to reduce it:
+Roughly 70–130 T4 GPU-hours in total, about **$45–$90**. **Superseded on 7 December 2026 by the $25 budget plan (section 5).** Ways to reduce it:
 1. Time one epoch of ResNet-20 and ResNet-110 before planning.
 2. Load datasets fully onto the GPU and augment there.
 3. Use mixed precision (AMP), unscaling gradients before recording gradient norms.
@@ -165,6 +285,11 @@ Folder: `Desktop\Selims DL project` (moved from `Documents\residual_research` on
 | `requirements.txt` | Training-container packages, pinned to the versions verified by the GPU check (torch 2.15.0, torchvision 0.29.2, numpy 2.4.6, pillow 13.0.0); scipy 1.17.1 added in Phase 2 (needed to read SVHN) |
 | `experiments/download_datasets.py` | Downloads CIFAR-10, CIFAR-100 and SVHN into the Modal Volume, checks MD5 and image/label counts; commands `launch`, `status`, `collect` (see section 9) |
 | `results/summaries/dataset_manifest.json` | Verified sizes, class counts and checks for every split, with the source URLs |
+| `experiments/timing_test.py` | Step 0: times every planned depth and variant on T4 and L4 and forecasts the project's cost; commands `launch`, `status`, `collect` (see section 5) |
+| `results/summaries/timing_test.json` | Measured timings for both GPUs, start-up times, and the cost forecast |
+| `experiments/make_splits.py` | Phase 2b: stratified train/validation splits + normalisation statistics from the training part only |
+| `results/splits/{cifar10,cifar100,svhn}.npz` | The split indices and statistics (same files as on the Volume) |
+| `results/summaries/splits.json` | Split sizes, class counts, statistics, checks and SHA-256 fingerprints |
 
 ### Git and folder structure (6 December 2026)
 Git repository initialised on branch `main` (not yet committed). Empty folders created, each holding a `.gitkeep` so git tracks it; code files are added one phase at a time.
@@ -191,7 +316,7 @@ Git repository initialised on branch `main` (not yet committed). Empty folders c
 
 ## 9. Current status and next steps
 
-**Status:** Phase 2a done: datasets downloaded and verified (6 December 2026, see below). Phase 0 GPU check **passed**.
+**Status:** Phase 2b done: train/validation splits made and checked (7 December 2026). Step 0 timing done; budget forecast ≈ $14 (≈ $18 with margin) of $25. Phase 2a done: datasets downloaded and verified (6 December 2026, see below). Phase 0 GPU check **passed**.
 
 **Local environment:**
 - `.venv` built with **Python 3.12.10** (Python 3.15 is also installed but was avoided because it is too new for some dependencies; the laptop's Python does not need to match the container's).
@@ -263,7 +388,35 @@ python experiments/download_datasets.py status
 python experiments/download_datasets.py collect
 ```
 
-**Next:** Phase 2b, the train/validation split. This is stratified, with normalisation statistics computed from the training part only, and the split indices are saved with a fixed seed.
+### Phase 2b: train/validation splits (7 December 2026)
+
+**Result: all checks passed for all three datasets.** Script `experiments/make_splits.py` (`modal run`, under a minute on a CPU container). Split files: `/vol/splits/<dataset>.npz` on the Volume, with identical copies in `results/splits/`. Summary: `results/summaries/splits.json`.
+
+| Dataset | Training part | Validation part | Validation per class | Fingerprint (SHA-256, first 16) |
+|---|---|---|---|---|
+| CIFAR-10 | 45,000 | 5,000 | 500 each | `ca716d1ba601aae8` |
+| CIFAR-100 | 45,000 | 5,000 | 50 each | `ac18218fc296a22e` |
+| SVHN | 65,931 | 7,326 | 10% of each class (466–1,386) | `8daf52f5a81af7b2` |
+
+**Decisions:**
+- **Split seed 0**, one split per dataset. All training seeds (0, 1, 2) use the same split, so a seed changes only the initial weights and the data order.
+- **CIFAR-10 uses 45k/5k**, as in He et al. CIFAR-100 uses the same sizes. SVHN is imbalanced, so it takes 10% of *each* class.
+- The **official test sets are not touched**. They are used once, in the final evaluation.
+- Each file stores the **per-pixel mean image** (what the paper subtracts) and the **per-channel mean and standard deviation**, all computed from the training part only. Which normalisation the trainer uses is decided in Phase 3 and logged there.
+
+**Checks (all PASS):**
+- The two parts share no images.
+- Together they cover the whole official training set.
+- The validation counts are exactly as planned.
+- The training counts are the remainder.
+- The same seed gives the identical split again.
+- The statistics are finite and in range.
+
+**Sanity check:** the CIFAR-10 channel means over the *whole* training set come out as 0.4914 / 0.4822 / 0.4465. These are the widely published values, which confirms the data and the arithmetic. The training-part means differ only in the 4th decimal.
+
+**One failed attempt:** the first run computed and saved the splits on the Volume, but the laptop could not read the returned summary. A few numbers were numpy floats, and numpy is not installed on the laptop (`DeserializationError`). They were converted to plain floats and the job was rerun. The split is deterministic, so the rerun produced the identical files.
+
+**Next:** Phase 3 (model builder, trainer, gradient tracker, launcher), followed by gates 1–5 in section 5 before any full run.
 
 ---
 
