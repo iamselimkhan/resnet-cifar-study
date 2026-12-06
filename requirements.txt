@@ -1,0 +1,12 @@
+# Training environment (the Modal GPU container, Python 3.11).
+# Pinned to the exact versions verified by `modal run gpu_check.py` on 6 December 2026:
+#   Tesla T4, CUDA 13.2, PyTorch 2.15.0+cu132.
+# Do not change a version mid-project: runs compared with each other must use the same software.
+# Packages for later phases (e.g. scikit-learn, matplotlib) are added, pinned, when we first need them.
+#
+# Laptop-only packages are in requirements-local.txt.
+
+torch==2.15.0
+torchvision==0.29.2
+numpy==2.4.6
+pillow==13.0.0
