@@ -215,6 +215,8 @@ def manifest(step: str) -> list:
     elif step == "gate5":  # is float16 mixed precision safe for the hardest cases? (fp32 vs AMP, 5 epochs)
         runs = [make("gate5", "cifar10", 110, False, 5, amp=a) for a in (True, False)]
         runs += [make("gate5", "cifar10", 56, True, 5, norm="none", amp=a) for a in (True, False)]
+        runs += [make("gate5", "cifar10", 56, False, 5, amp=a) for a in (True, False)]
+        runs.append(make("gate5", "cifar10", 164, False, 5, amp=False))  # plain-164 skipped every AMP step in gate 2
     elif step == "pilot":
         runs = [make(1, "cifar10", 20, True, PAPER)]
     else:
@@ -228,8 +230,8 @@ def manifest(step: str) -> list:
 # =============================================================================================
 # Forecast (seconds per epoch on a T4 at 45k images, measured in the timing test)
 # =============================================================================================
-EPOCH_S = {8: 2.3, 14: 3.3, 20: 4.4, 32: 6.7, 44: 9.2, 56: 11.4, 110: 21.9, 218: 42.1}
-EXTRA_S = {"vit": 15.0}        # guess until gate 2 measures it
+EPOCH_S = {8: 2.3, 14: 3.3, 20: 4.4, 32: 6.7, 44: 9.2, 56: 11.4, 80: 15.6, 110: 21.9, 164: 31.1, 218: 42.1}
+EXTRA_S = {"vit": 10.6}        # 80, 164 and ViT measured in gate 2 (one full epoch each)
 NORM_FACTOR = {"bn": 1.0, "gn": 16.5 / 11.4, "ln": 16.5 / 11.4, "none": 7.6 / 11.4}
 PLAIN_FACTOR = 0.91            # plain/residual speed, timing test (10.4/11.4, 20.0/21.9)
 FP32_FACTOR = 25.9 / 11.4
@@ -250,7 +252,7 @@ def epoch_seconds(s: dict) -> float:
             base = EPOCH_S[lo] + (EPOCH_S[hi] - EPOCH_S[lo]) * (d - lo) / (hi - lo)
         base *= NORM_FACTOR[s.get("norm", "bn")] * (1 if s["residual"] else PLAIN_FACTOR)
         if s.get("act") in ("gelu", "tanh"):
-            base *= 1.1  # guess until gate 2 measures it
+            base *= 1.05  # gate 2: GELU 11.66 s, tanh 11.57 s vs ReLU 11.06 s per epoch (ResNet-56)
     if s.get("amp") is False:
         base *= FP32_FACTOR
     return base * TRAIN_SIZE[s["dataset"]] / 45_000 + PER_EPOCH_OVERHEAD_S

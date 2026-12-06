@@ -1,0 +1,368 @@
+{
+ "smoke": {
+  "smoke-cifar10-plain20-bn-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 87.8,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 11.0
+  },
+  "smoke-cifar10-res20-bn-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 84.0,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.7
+  },
+  "smoke-cifar10-plain20-gn-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 90.0,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.7
+  },
+  "smoke-cifar10-res20-gn-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 89.2,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.7
+  },
+  "smoke-cifar10-plain20-ln-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 91.0,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.7
+  },
+  "smoke-cifar10-res20-ln-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 87.6,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.7
+  },
+  "smoke-cifar10-plain20-none-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 90.60000000000001,
+   "probes": 4,
+   "params": 268346,
+   "wall_s": 1.4
+  },
+  "smoke-cifar10-res20-none-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 90.2,
+   "probes": 4,
+   "params": 268346,
+   "wall_s": 1.5
+  },
+  "smoke-cifar10-plain20-bn-relu-xavier-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 90.4,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.6
+  },
+  "smoke-cifar10-res20-bn-relu-xavier-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 81.2,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.6
+  },
+  "smoke-cifar10-plain20-bn-relu-orthogonal-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 88.2,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.6
+  },
+  "smoke-cifar10-res20-bn-relu-orthogonal-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 82.2,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.7
+  },
+  "smoke-cifar10-plain20-bn-relu-he-clip1.0-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 88.0,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.6
+  },
+  "smoke-cifar10-res20-bn-relu-he-clip1.0-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 83.39999999999999,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.6
+  },
+  "smoke-cifar10-plain20-bn-gelu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 83.2,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.6
+  },
+  "smoke-cifar10-res20-bn-gelu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 76.4,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.7
+  },
+  "smoke-cifar10-plain20-bn-tanh-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 82.60000000000001,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.6
+  },
+  "smoke-cifar10-res20-bn-tanh-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 78.60000000000001,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.7
+  },
+  "smoke-cifar10-plain20-bn-relu-he-lr0.01-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 91.0,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.6
+  },
+  "smoke-cifar10-res20-bn-relu-he-lr0.01-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 83.8,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.6
+  },
+  "smoke-cifar10-res20-bn-relu-he-zi-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 84.8,
+   "probes": 4,
+   "params": 269722,
+   "wall_s": 1.7
+  },
+  "smoke-cifar100-plain110-bn-relu-he-lr0.1-e2-s0": {
+   "first_call": "diverged",
+   "status": "diverged",
+   "reason": "every step was skipped by the AMP scaler",
+   "resumes": 0,
+   "epochs": 1,
+   "val_err": 98.8,
+   "probes": 3,
+   "params": 1733812,
+   "wall_s": 2.4
+  },
+  "smoke-cifar100-res110-bn-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 99.0,
+   "probes": 4,
+   "params": 1733812,
+   "wall_s": 4.2
+  },
+  "smoke-svhn-plain110-bn-relu-he-lr0.1-e2-s0": {
+   "first_call": "diverged",
+   "status": "diverged",
+   "reason": "every step was skipped by the AMP scaler",
+   "resumes": 0,
+   "epochs": 1,
+   "val_err": 92.60000000000001,
+   "probes": 3,
+   "params": 1727962,
+   "wall_s": 3.9
+  },
+  "smoke-svhn-res110-bn-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 85.2,
+   "probes": 4,
+   "params": 1727962,
+   "wall_s": 7.2
+  },
+  "smoke-cifar10-res218-bn-relu-he-lr0.1-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 90.8,
+   "probes": 4,
+   "params": 3477850,
+   "wall_s": 7.2
+  },
+  "smoke-cifar10-vit-lr0.001-e2-s0": {
+   "first_call": "stopped",
+   "status": "finished",
+   "reason": "",
+   "resumes": 1,
+   "epochs": 2,
+   "val_err": 77.4,
+   "probes": 4,
+   "params": 1806538,
+   "wall_s": 2.8
+  }
+ },
+ "timing": {
+  "timing-cifar10-res80-bn-relu-he-lr0.1-e1-s0": {
+   "status": "finished",
+   "epoch_s": 15.57,
+   "iters": 351,
+   "params": 1241882,
+   "wall_s": 16.6
+  },
+  "timing-cifar10-res164-bn-relu-he-lr0.1-e1-s0": {
+   "status": "finished",
+   "epoch_s": 31.11,
+   "iters": 351,
+   "params": 2602906,
+   "wall_s": 32.7
+  },
+  "timing-cifar10-plain164-bn-relu-he-lr0.1-e1-s0": {
+   "status": "diverged",
+   "epoch_s": 27.99,
+   "iters": 351,
+   "params": 2602906,
+   "wall_s": 29.3
+  },
+  "timing-cifar10-res56-bn-gelu-he-lr0.1-e1-s0": {
+   "status": "finished",
+   "epoch_s": 11.66,
+   "iters": 351,
+   "params": 853018,
+   "wall_s": 12.6
+  },
+  "timing-cifar10-res56-bn-tanh-he-lr0.1-e1-s0": {
+   "status": "finished",
+   "epoch_s": 11.57,
+   "iters": 351,
+   "params": 853018,
+   "wall_s": 12.5
+  },
+  "timing-cifar10-res56-ln-relu-he-lr0.1-e1-s0": {
+   "status": "finished",
+   "epoch_s": 15.74,
+   "iters": 351,
+   "params": 853018,
+   "wall_s": 16.6
+  },
+  "timing-cifar10-res56-gn-relu-he-lr0.1-e1-s0": {
+   "status": "finished",
+   "epoch_s": 16.47,
+   "iters": 351,
+   "params": 853018,
+   "wall_s": 17.4
+  },
+  "timing-cifar10-res56-bn-relu-he-lr0.1-e1-s0": {
+   "status": "finished",
+   "epoch_s": 11.06,
+   "iters": 351,
+   "params": 853018,
+   "wall_s": 12.0
+  },
+  "timing-cifar10-vit-lr0.001-e1-s0": {
+   "status": "finished",
+   "epoch_s": 10.6,
+   "iters": 351,
+   "params": 1806538,
+   "wall_s": 11.5
+  }
+ },
+ "git": "fbe6752c0f3f8daa02903611d6cf4d379af641ea",
+ "utc": "2026-12-06T19:17:30+00:00"
+}

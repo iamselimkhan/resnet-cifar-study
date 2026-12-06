@@ -418,6 +418,31 @@ python experiments/download_datasets.py collect
 
 **Next:** Phase 3 (model builder, trainer, gradient tracker, launcher), followed by gates 1–5 in section 5 before any full run.
 
+### Phase 3: training code (7 December 2026)
+
+Files: `models/cifar_resnet.py`, `models/vit.py`, `training/data.py`, `training/trainer.py`, `tests/test_core.py`, `experiments/runs.py`. Commit `fbe6752`. (The empty `datasets/` folder is not used: the data code is in `training/data.py`, so it cannot clash with the `datasets` package.)
+
+**Model.** He et al. CIFAR net, depth 6n+2, widths 16/32/64, option-A shortcuts (no parameters), so plain-N and ResNet-N have exactly the same parameters. Ablation switches: norm (bn/gn/ln/none), activation (relu/gelu/tanh), init (he/xavier/orthogonal), zero-init of each block's last BN scale.
+
+**Training decisions (deviations from the paper are marked D):**
+- **Schedule** by iterations: LR 0.1, divided by 10 at 50% and 75% of the iterations (the paper's 32k and 48k of 64k). Paper schedule = **182 epochs × 351 iterations = 63,882 ≈ 64k**. Short schedule (depth sweep, cross-dataset, ablations) = 40 epochs with the same shape.
+- **D: 45k training images**, not 50k. The paper chose its schedule on the 45k/5k split; whether its final models used all 50k is not clear. We keep the validation part out of training everywhere.
+- **D: warm-up of 400 iterations at LR × 0.1 for every run.** The paper warms up only ResNet-110 (LR 0.01 "until training error is below 80%, about 400 iterations"). A fixed count works the same way for every dataset and depth.
+- **D: inputs divided by the per-channel std** after subtracting the per-pixel mean (the paper only subtracts). Padding for the random crop is done after normalisation, so the pad value is the mean image, as in the paper. SVHN is not flipped.
+- SGD momentum 0.9, weight decay 1e-4 on all parameters, batch 128, He init, BN, no dropout (paper).
+- **float16 mixed precision (AMP)** for speed. Gate 5 checks it against float32 on the two hardest cases.
+- **Gradient probe (R5) on every run**: in float32, on a fixed batch of 256 training images, at iterations 0, 50, 100, 200, 400 and at the end of every epoch. Per weight tensor: gradient L2, mean |g|, max |g|, weight L2. Per block: std of each BN output (the paper's "layer responses") and the gradient norm at the block output. The probe restores BN statistics and clears gradients, so it does not change training. **The old step 5 (gradient-tracking reruns) is dropped**: every run now has this data.
+- Logged every epoch: train loss/error, validation loss/error and per-class counts, non-finite steps, steps skipped by AMP, gradient norm mean/max, AMP scale, epoch time.
+- **Status:** `finished`; `diverged` (non-finite weights, or more than half an epoch's steps non-finite, or every step skipped; kept as a result, not retried); `timeout` (saved before the time limit; a relaunch resumes).
+- Checkpoint every 5 minutes and at the end, written atomically; resume at an epoch boundary. Data order and augmentation come from a per-epoch random generator (seed × 1,000,003 + epoch), so a resumed run sees the same data as an uninterrupted one.
+- **Test set:** only `evaluate_test` reads it (one call at the very end). The trainer has no code that loads it, and a unit test checks this.
+
+**Launcher safety (`experiments/runs.py`):**
+- Run ids name everything that defines a run (e.g. `cifar10-plain56-bn-relu-he-lr0.1-e40-s0`). Finished, diverged and running runs are never relaunched; crashed runs only with `--retry`.
+- Code is deployed only from a clean git tree; each run records the commit.
+- `retries=0` (a crash is a bug to look at), T4, 2 CPU, 6 GiB, up to 10 runs at once, per-run time limit 2.5 × forecast + 10 min (max 6 h).
+- **Budget guard (amended):** I cannot set the Modal spending limit (it is an account setting), so the launcher refuses any launch where *billed so far + forecast of runs in flight or launched in the last 3 h + forecast of the new runs* exceeds $24. The bill is read with `modal billing report` (daily before today, hourly today).
+
 ---
 
 ## 10. Working rules (from the master prompt)

@@ -1,0 +1,66 @@
+{
+ "git": "fbe6752c0f3f8daa02903611d6cf4d379af641ea",
+ "utc": "2026-12-06T19:13:10+00:00",
+ "tests": {
+  "test_splits": {
+   "ok": true,
+   "seconds": 12.1
+  },
+  "test_param_counts_match_paper": {
+   "ok": true,
+   "seconds": 0.2
+  },
+  "test_weighted_layer_count_equals_depth": {
+   "ok": true,
+   "seconds": 0.2
+  },
+  "test_block_with_zero_convs": {
+   "ok": true,
+   "seconds": 0.0
+  },
+  "test_init": {
+   "ok": true,
+   "seconds": 0.1
+  },
+  "test_probe_matches_autograd_and_has_no_side_effects": {
+   "ok": true,
+   "seconds": 1.1
+  },
+  "test_lr_schedule": {
+   "ok": true,
+   "seconds": 0.0
+  },
+  "test_augment": {
+   "ok": true,
+   "seconds": 0.9
+  },
+  "test_evaluate_counts": {
+   "ok": true,
+   "seconds": 0.7
+  },
+  "test_resume_gives_same_model": {
+   "ok": true,
+   "seconds": 4.0
+  },
+  "test_probes_file_and_iterations": {
+   "ok": true,
+   "seconds": 0.8
+  },
+  "test_divergence_is_detected": {
+   "ok": true,
+   "seconds": 5.0
+  },
+  "test_trainer_never_touches_the_test_set": {
+   "ok": true,
+   "seconds": 0.0
+  },
+  "test_vit_and_ablation_options_train": {
+   "ok": true,
+   "seconds": 7.5
+  }
+ },
+ "with_options_timeout": {
+  "ok": true,
+  "detail": "stopped after 34 s: Task's current input in-01M96CBFJY9NZYJR5H5YTY2QX5:1796584357471-0 hit its timeout of 30s"
+ }
+}
