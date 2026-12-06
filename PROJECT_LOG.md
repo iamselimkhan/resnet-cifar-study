@@ -470,7 +470,11 @@ Files: `models/cifar_resnet.py`, `models/vit.py`, `training/data.py`, `training/
 - (a) Cancel and resume: ResNet-56, 10 epochs, cancelled after epoch 2 and relaunched. It resumed from the checkpoint (`resumes: 1`) and finished with epochs 1–10 exactly once, val err 20.52%. The check wrongly printed FAIL because it still compared against epochs 1–6 from the old version. It was fixed and the saved result re-scored; the run was not repeated.
 - (b) Own time limit: ResNet-20, 80 epochs, 420 s limit. It stopped itself after epoch 37 with status `timeout`, then a relaunch resumed and finished all 80 epochs (`resumes: 1`, final val err 10.12%).
 
-**Launched (7 December 2026):** step 1 (ResNet-20/32/44/56, 182 epochs, seed 0; ResNet-20 doubles as the Gate 4 pilot) and the ViT (100 epochs), before Gate 3 finished, because resume only matters if a run hits its limit. Steps 2 and 3 waited for Gate 3 and the pilot's first epochs.
+**Launched (7 December 2026):** step 1 (ResNet-20/32/44/56, 182 epochs, seed 0; ResNet-20 doubles as the Gate 4 pilot) and the ViT (100 epochs), before Gate 3 finished, because resume only matters if a run hits its limit. Steps 2 and 3 waited for Gate 3 and the pilot.
+
+**Gate 4 (pilot), passed:** step-1 ResNet-20 (182 epochs, seed 0, AMP used, 1 skipped step at most per epoch) finished with **8.44% validation error** (best 8.12% at epoch 103), against the paper's 8.75% *test* error. Not the same split, so this is only a sanity check; the test set is used once at the end. The learning rate dropped at epochs 91 and 137 as planned. Speed 4.08 s/epoch, about 7% faster than forecast.
+
+**Steps 2 and 3 launched** right after (27 + 36 runs; budget guard total $13.62 of $24). Modal runs 10 at a time and queues the rest. Expected wall time is about 2–3 h; the longest single run is ResNet-218 (182 epochs, about 2.2 h). Still to do: collect, choose `ABLATION_DEPTH` from step 2's validation results, launch step 4, then test-eval once at the end.
 
 ---
 
