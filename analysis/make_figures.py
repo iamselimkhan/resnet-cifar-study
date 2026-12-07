@@ -340,9 +340,11 @@ def fig_gradients():
 
     # Layer responses (He et al. 2016, Fig. 7): std of each block's second BN output, after training.
     fig, axes = plt.subplots(1, 3, figsize=(10, 3.0), sharey=True)
+    resp_rows = []
     for ax, d in zip(axes, depths):
         for res, col in ((False, PLAIN), (True, RES)):
             v = probes(sorted(g[(d, res)])[0])[-1]["blocks"]["resp_n2"]
+            resp_rows.append([kind(res), d, f"{min(v):.3g}", f"{max(v):.3g}", int(np.argmax(v)) + 1])
             ax.plot(np.arange(1, len(v) + 1), v, color=col, lw=1.4, label=kind(res))
         ax.set_title(f"depth {d}", loc="left")
         ax.set_xlabel("block")
@@ -352,6 +354,7 @@ def fig_gradients():
     fig.suptitle("Layer responses after training (std of each block's second BN output; cf. He et al. Fig. 7)",
                  x=0.01, y=1.03, ha="left", fontsize=11)
     save(fig, "fig8_layer_responses")
+    write_table("layer_responses", ["net", "depth", "min_block_std", "max_block_std", "block_of_max"], resp_rows)
 
 
 # ---------------------------------------------------------------- algorithm comparison
@@ -399,6 +402,123 @@ def fig_baselines():
     write_table("baselines", ["dataset", "method", "seeds", "val_err", "test_err", "test_sd"], rows)
 
 
+# ---------------------------------------------------------------- Part 15 extras: loss, gap, gradients over time
+
+def fig_loss_and_gap():
+    g = sweep("cifar10")
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), sharey=True)
+    for ax, d in zip(axes, (20, 56, 110)):
+        for res, col in ((False, PLAIN), (True, RES)):
+            h = RUN[sorted(g[(d, res)])[0]]["history"]  # seed 0
+            ep = [x["epoch"] for x in h]
+            ax.plot(ep, [x["train_loss"] for x in h], color=col, lw=1, ls="--")
+            ax.plot(ep, [x["val_loss"] for x in h], color=col, label=f"{kind(res)}-{d}")
+        ax.set_title(f"depth {d}", loc="left")
+        ax.set_xlabel("epoch")
+        ax.set_yscale("log")
+        ax.legend(loc="lower left")
+    axes[0].set_ylabel("cross-entropy loss (log scale)")
+    fig.suptitle("CIFAR-10, seed 0: solid = validation loss, dashed = training loss", x=0.01, y=1.03, ha="left",
+                 fontsize=11)
+    save(fig, "fig10_loss_curves_cifar10")
+
+    # Generalisation gap = validation error - training error at the last epoch, against depth.
+    rows = []
+    fig, ax = plt.subplots(figsize=(5.2, 3.3))
+    depths = sorted({d for d, _ in g})
+    for res, col in ((False, PLAIN), (True, RES)):
+        ds = [d for d in depths if (d, res) in g]
+        v = [mean_sd([RUN[i]["final_val_err"] - RUN[i]["final_train_err"] for i in g[(d, res)]]) for d in ds]
+        ax.errorbar(ds, [m for m, _ in v], yerr=[s for _, s in v], color=col, marker="o", capsize=2,
+                    label=kind(res))
+        rows += [[kind(res), d, len(g[(d, res)]), round(m, 2), round(s, 2) if len(g[(d, res)]) > 1 else None]
+                 for d, (m, s) in zip(ds, v)]
+    ax.axhline(0, color=INK2, lw=0.6)
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(depths, [str(d) for d in depths])
+    ax.minorticks_off()
+    ax.set_xlabel("depth")
+    ax.set_ylabel("validation − training error (points)")
+    ax.legend(loc="lower left")
+    ax.set_title("Generalisation gap at the last epoch\n(CIFAR-10, 40 epochs)", loc="left")
+    save(fig, "fig11_generalisation_gap_cifar10")
+    write_table("generalisation_gap_cifar10", ["net", "depth", "seeds", "gap_mean", "gap_sd"], rows)
+
+
+def fig_gradients_over_training():
+    g = sweep("cifar10")
+    fig, axes = plt.subplots(1, 3, figsize=(10, 3.2), sharey=True)
+    rows = []
+    for ax, d in zip(axes, (20, 56, 110)):
+        for res, col in ((False, PLAIN), (True, RES)):
+            rid = sorted(g[(d, res)])[0]
+            pr, ipe = probes(rid), RUN[rid]["iters_per_epoch"]
+            ep = [p["iter"] / ipe for p in pr]
+            first = [float(next(iter(p["params"].values()))[0]) for p in pr]
+            last = [float(list(p["params"].values())[-1][0]) for p in pr]  # fc weight (weights only, in order)
+            after = [f for p, f in zip(pr, first) if p["iter"] >= 400]  # after the 400-iteration warm-up
+            rows.append([kind(res), d, f"{first[0]:.3g}", f"{min(after):.3g}", f"{max(after):.3g}",
+                         f"{first[-1]:.3g}", f"{last[0]:.3g}", f"{float(np.median(last)):.3g}"])
+            ax.plot(ep, first, color=col, label=f"{kind(res)}: first conv")
+            ax.plot(ep, last, color=col, lw=1, ls=":", label=f"{kind(res)}: fc layer")
+        ax.set_yscale("log")
+        ax.set_title(f"depth {d}", loc="left")
+        ax.set_xlabel("epoch")
+    axes[0].set_ylabel("‖∂L/∂W‖₂ (log scale)")
+    axes[0].legend(loc="upper right", fontsize=7)
+    fig.suptitle("Gradient norm of the first and the last layer during training (CIFAR-10, seed 0, fixed probe batch)",
+                 x=0.01, y=1.03, ha="left", fontsize=11)
+    save(fig, "fig12_gradients_over_training")
+    write_table("gradients_over_training", ["net", "depth", "first_conv_init", "first_conv_min_after_warmup",
+                                            "first_conv_max_after_warmup", "first_conv_final", "fc_init",
+                                            "fc_median"], rows)
+
+
+def fig_reproduction():
+    rep = sorted((i for i, r in RUN.items() if r["spec"]["epochs"] == 182 and r["status"] == "finished"),
+                 key=lambda i: RUN[i]["spec"]["depth"])
+    paper = {20: 8.75, 32: 7.51, 44: 7.17, 56: 6.97}
+    fig, ax = plt.subplots(figsize=(6, 3.3))
+    x = np.arange(len(rep))
+    ours = [TEST[i]["test_err"] for i in rep]
+    pp = [paper.get(RUN[i]["spec"]["depth"]) for i in rep]
+    ax.bar(x - 0.18, ours, 0.34, color=RES, label="ours (seed 0, test)")
+    ax.bar([xx + 0.18 for xx, p in zip(x, pp) if p], [p for p in pp if p], 0.34, color=OTHER,
+           label="He et al. 2016 (test)")
+    for xx, o in zip(x, ours):
+        ax.text(xx - 0.18, o + 0.15, f"{o:.2f}", ha="center", fontsize=8)
+    for xx, p in zip(x, pp):
+        if p:
+            ax.text(xx + 0.18, p + 0.15, f"{p:.2f}", ha="center", fontsize=8)
+        else:
+            ax.text(xx + 0.18, 0.4, "not in\npaper", ha="center", fontsize=7, color=INK2)
+    ax.set_xticks(x, [f"ResNet-{RUN[i]['spec']['depth']}" for i in rep])
+    ax.set_ylabel("CIFAR-10 test error (%)")
+    ax.set_ylim(0, 10)
+    ax.grid(axis="x", visible=False)
+    ax.legend(loc="upper right")
+    ax.set_title("Paper reproduction, full recipe (182 epochs)", loc="left")
+    save(fig, "fig13_reproduction_vs_paper")
+
+
+def table_balanced():
+    """Per-class (balanced) test error, which matters for imbalanced SVHN."""
+    rows = []
+    for ds, name in DATASETS.items():
+        g = sweep(ds)
+        for (d, res), ids in sorted(g.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+            if d not in (20, 56, 110):
+                continue
+            bal = [100 * (1 - st.mean(c / t for c, t in zip(TEST[i]["class_correct"], TEST[i]["class_total"])))
+                   for i in ids]
+            worst = [100 * (1 - min(c / t for c, t in zip(TEST[i]["class_correct"], TEST[i]["class_total"])))
+                     for i in ids]
+            rows.append([name, kind(res), d, len(ids), round(st.mean(TEST[i]["test_err"] for i in ids), 2),
+                         round(st.mean(bal), 2), round(st.mean(worst), 2)])
+    write_table("balanced_error", ["dataset", "net", "depth", "seeds", "test_err", "balanced_test_err",
+                                   "worst_class_err"], rows)
+
+
 if __name__ == "__main__":
     FIG.mkdir(parents=True, exist_ok=True)
     TAB.mkdir(parents=True, exist_ok=True)
@@ -408,3 +528,7 @@ if __name__ == "__main__":
     fig_ablations()
     fig_gradients()
     fig_baselines()
+    fig_loss_and_gap()
+    fig_gradients_over_training()
+    fig_reproduction()
+    table_balanced()

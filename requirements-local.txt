@@ -1,4 +1,11 @@
-# Packages for the laptop only (training runs on Modal, so no torch here).
+# Packages for the laptop only (training runs on Modal).
 modal
 matplotlib==3.11.2
 numpy==2.5.5
+# report and slides
+python-docx==1.2.0
+python-pptx==1.0.2
+pymupdf==2.2
+# demo (inference only): pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch==2.15.0
+pillow==13.0.0

@@ -537,6 +537,32 @@ Classical, seed 0, val / test error (%). All 12 jobs finished.
 
 Laptop requirements now include matplotlib 3.11.2 and numpy 2.5.5 (plots only).
 
+**More figures and tables (7 December 2026).** `analysis/make_figures.py` now also writes fig10 (loss curves), fig11 (generalisation gap), fig12 (first- and last-layer gradient during training) and fig13 (reproduction vs paper), plus tables `balanced_error`, `generalisation_gap_cifar10`, `gradients_over_training` and `layer_responses`. As before, these come only from the collected files.
+
+- `gradients_over_training`: after warm-up (iteration ≥ 400), plain-110's first-conv gradient is 3.44e-6 to 2.16e-4, while ResNet-110's is 0.046 to 0.453. At depth 56 the two families overlap (plain 0.023–0.281, ResNet 0.038–0.521).
+- `layer_responses` corrects the line above on fig8. At depth 20 the ResNet's largest block std is 1.16, against plain's 1.12, so it is *not* below 1 at every depth. The paper's "ResNet responses are smaller" is reproduced only in part: at depth 56 the largest block std is 0.963 for ResNet vs 0.927 for plain, and the smallest is 0.386 vs 0.51. At depth 110 the difference is clear: plain's first block reaches 538, while ResNet-110 stays below 0.94.
+- Correction to the test-set entry above. SVHN test error is about 1 point lower than validation for the convolutional networks only (e.g. ResNet-56: 4.51 val, 3.68 test). For the MLP and the HOG methods it is slightly higher.
+
+**Report (7 December 2026).** `reports/build_report.py` (python-docx) writes `reports/report.docx`. The document has 13 figures and 17 tables, and Word exports it to `reports/report.pdf` (28 pages). It follows the master prompt's Part 16 structure, and the title-page fields are placeholders for the student to fill in. Every statement is labelled *Paper finding*, *Our result*, *Interpretation* or *Limitation*. Every number gives its split (train / val / test), its schedule and its number of seeds.
+
+`reports/audit_numbers.py` checks that every decimal number in the report or slides appears in `results/tables/*.csv` or `results/summaries/*.json`, after rounding to the precision written. A short list of paper values and method constants is exempt, plus 62.14, the Gate 5 float32 value recorded only in this log. Result: report 576 numbers and slides 72 numbers, none unexplained. The audit only checks that a value exists somewhere, so the main claims were also checked by hand against the tables. That hand check found and fixed four wrong sentences (ResNet responses, SVHN val vs test, the baseline ranking, a "tight seeds" claim).
+
+**Presentation (7 December 2026).** `reports/build_slides.py` (python-pptx) writes `reports/slides.pptx`, 15 slides with speaker notes, and PowerPoint exports it to `reports/slides.pdf`. It follows the Part 17 story: degradation → plain nets deeper → ResNets at the same depths → gradient evidence → three datasets → alternative fixes → other architectures, then the answer, the limitations and the demo.
+
+**Decision G: CPU PyTorch on the laptop, for the demo only.** Running the demo needs the trained models locally. The laptop venv therefore gets `torch` 2.15.0+cpu (from the CPU wheel index). It is used only for inference; no training or test evaluation runs on the laptop.
+
+**Demo (7 December 2026).** `demo/prepare_demo.py` downloads, with no GPU, the final weights of six CIFAR-10 depth-study models: plain and ResNet at depths 20, 56 and 110, seed 0, 40 epochs. It also downloads the CIFAR-10 training batches, from which it keeps only the 5,000 validation images (`val_idx`) in `demo/val_images.npz`. The official test set is not used. Both the weights and the images are git-ignored and can be recreated with the script.
+
+`demo/app.py` (Tkinter) does four things:
+- pick a network and a depth, and classify a random validation image or the user's own picture;
+- show the class probabilities;
+- compare all six models on the same image;
+- report accuracy on 200 random validation images.
+
+`demo/verify_demo.py` re-runs every model on the CPU over the 5,000 validation images. The per-class correct counts match `val_class_correct` of the last epoch to within 1 image, and the validation errors match, for example ResNet-56 9.10 vs logged 9.10 and plain-110 83.06 vs 83.06. So the demo uses the same models and preprocessing as training.
+
+**Not done:** the Part 14 notebook (`notebooks/` is empty).
+
 ---
 
 ## 10. Working rules (from the master prompt)
