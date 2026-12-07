@@ -158,7 +158,8 @@ def evaluate_test(ids: list) -> dict:
 # The runs (manifest). Only overrides of training/trainer.py DEFAULTS are written here.
 # =============================================================================================
 SHORT, PAPER = 40, 182         # epochs; 182 x 351 iterations = 63,882, the paper's 64k iterations
-ABLATION_DEPTH = None          # set after the depth sweep (step 2), from validation results only
+ABLATION_DEPTH = 56  # chosen 7 Dec 2026 from step-2 VALIDATION results: the deepest depth at which the plain net
+#   still trains (train err 22.0% over 3 seeds) yet clearly degrades (ResNet-56: 3.9%); plain-80+ barely learn at all.          # set after the depth sweep (step 2), from validation results only
 DEFAULT_ID_FIELDS = dict(model="resnet", norm="bn", act="relu", init="he", zero_init=False, clip=None,
                          lr=0.1, amp=True)
 TRAIN_SIZE = {"cifar10": 45_000, "cifar100": 45_000, "svhn": 65_931}
@@ -202,6 +203,9 @@ def manifest(step: str) -> list:
         runs = [make(2, "cifar10", d, r) for d in (8, 14, 20, 32, 44, 56, 80, 110, 164) for r in (False, True)]
         runs += [make(2, "cifar10", d, r, seed=sd) for sd in (1, 2) for d in (20, 56) for r in (False, True)]
         runs.append(make(2, "cifar10", 218, True, PAPER))
+        # Rerun: plain-80 above ran in float16 (guard limit was 1e4, its init gradient norm 6,623) and diverged.
+        # Kept as a logged failure; this float32 run is the one used in the analysis.
+        runs.append(make(2, "cifar10", 80, False, amp=False))
     elif step == "3":
         runs = [make(3, ds, d, r, seed=sd) for ds in ("cifar100", "svhn") for d in (20, 56, 110)
                 for r in (False, True) for sd in (0, 1, 2)]

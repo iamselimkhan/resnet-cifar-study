@@ -20,7 +20,7 @@ float16 guard: before the first step of a fresh run with amp=True, the probe (fl
 gradients at initialisation. If any weight's gradient norm exceeds AMP_GRAD_LIMIT the run trains in float32
 instead (result: "amp_used": false and "amp_note"). Gate 2 and 5 showed why: plain-110 has a first-layer
 gradient norm of about 3e5 at initialisation (plain-56: 185), which float16 cannot hold, so the AMP scaler
-skipped every step. The exploding gradient itself is part of what this project measures; float16 must not hide it.
+skipped every step (plain-80, 6.6e3, also failed). The exploding gradient itself is part of what this project measures; float16 must not hide it.
 
 Only training and validation data are used here. The test set is never loaded in this file.
 """
@@ -33,7 +33,9 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-AMP_GRAD_LIMIT = 1e4  # weight-gradient norm at initialisation above which a run uses float32
+AMP_GRAD_LIMIT = 1e3  # weight-gradient norm at initialisation above which a run uses float32
+# Was 1e4 until 7 Dec 2026: plain-80 (init norm 6,623) then ran in float16 and diverged. Measured on all step 1-3
+# runs: plain-56 max 290 and every ResNet (up to 218 layers) max 27 trained fine in float16; plain-80 and deeper failed.
 
 from models.cifar_resnet import CifarResNet
 from models.vit import ViT

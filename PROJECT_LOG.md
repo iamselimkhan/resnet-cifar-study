@@ -474,7 +474,35 @@ Files: `models/cifar_resnet.py`, `models/vit.py`, `training/data.py`, `training/
 
 **Gate 4 (pilot), passed:** step-1 ResNet-20 (182 epochs, seed 0, AMP used, 1 skipped step at most per epoch) finished with **8.44% validation error** (best 8.12% at epoch 103), against the paper's 8.75% *test* error. Not the same split, so this is only a sanity check; the test set is used once at the end. The learning rate dropped at epochs 91 and 137 as planned. Speed 4.08 s/epoch, about 7% faster than forecast.
 
-**Steps 2 and 3 launched** right after (27 + 36 runs; budget guard total $13.62 of $24). Modal runs 10 at a time and queues the rest. Expected wall time is about 2–3 h; the longest single run is ResNet-218 (182 epochs, about 2.2 h). Still to do: collect, choose `ABLATION_DEPTH` from step 2's validation results, launch step 4, then test-eval once at the end.
+**Steps 2 and 3 launched** right after (27 + 36 runs; budget guard total $13.62 of $24). Modal runs 10 at a time and queues the rest. Expected wall time is about 2–3 h; the longest single run is ResNet-218 (182 epochs, about 2.2 h). Still to do at that point: collect, choose `ABLATION_DEPTH`, launch step 4, then test-eval once at the end.
+
+**Steps 1–3 collected (7 December 2026).** All 75 runs ended; 14.70 GPU-h of training. Per-run table: `results/summaries/runs_table.json`. All numbers are **validation** error (%); the test set is still untouched.
+
+Step 1 (182 epochs, seed 0): ResNet-20 8.44, ResNet-32 7.10, ResNet-44 7.16, ResNet-56 7.26, ResNet-218 6.08 (train 0.01). Paper *test* errors 8.75 / 7.51 / 7.17 / 6.97 (–/–/–/1202 not run). ViT (100 epochs) 17.92.
+
+Step 2, CIFAR-10, 40 epochs (mean ± sd over seeds 0–2 where given; train error in brackets):
+
+| depth | plain | ResNet |
+|---|---|---|
+| 8 | 15.30 (13.12) | 15.04 |
+| 14 | 12.36 (8.44) | 11.84 |
+| 20 | 12.40 ± 0.38 (8.65) | 10.71 ± 0.27 (6.26) |
+| 32 | 14.22 (10.53) | 10.60 |
+| 44 | 17.74 (15.96) | 9.74 |
+| 56 | 23.00 ± 1.38 (21.98) | 9.75 ± 0.57 (3.93) |
+| 80 | diverged (float16, see below) | 9.28 |
+| 110 | 83.06 (float32) | 9.16 |
+| 164 | 89.80 (float32) | 9.96 |
+
+Step 3, val error: CIFAR-100 plain/ResNet 20: 42.40 / 37.92; 56: 63.59 ± 1.34 / 34.08; 110: 96.40 ± 1.73 / 33.34. SVHN 20: 4.91 / 4.74; 56: 5.66 / 4.51; 110: 80.95 / 4.34.
+
+Weight-gradient norm at initialisation (largest layer): ResNets ≤ 26.8 (all depths, all datasets); plain-56 68.8–289.8; plain-80 6,623; plain-110 2.2–5.8 × 10⁵; plain-164 2.6 × 10⁹.
+
+**Failure: plain-80 (step 2, seed 0) diverged in float16.** Its init gradient norm, 6,623, was under the guard limit of 10⁴, so it trained in float16: 328 skipped steps and 316 non-finite losses, ending in non-finite weights. The guard threshold had been set from only two points (185 and 2.9 × 10⁵) and was too high. The run stays on record as a failure.
+
+**Decision E: guard limit lowered to 10³.** Every run that trained fine in float16 had an init norm ≤ 290; the first failure was at 6,623. 10³ sits between them. Plain-80 is re-run in float32 as an extra step-2 entry (`…-plain80-…-fp32-e40-s0`); that run is the one used in the analysis.
+
+**Decision F: `ABLATION_DEPTH = 56`**, chosen from step-2 validation results only. It is the deepest depth where the plain net still trains (train error 22.0%, three seeds) but is clearly degraded against ResNet-56 (3.9%). At 80 and deeper, plain nets barely learn, so ablations there could not show which fix helps. Step 4: 19 runs, forecast 3.20 GPU-h, $2.34.
 
 ---
 
