@@ -504,6 +504,10 @@ Weight-gradient norm at initialisation (largest layer): ResNets ≤ 26.8 (all de
 
 **Decision F: `ABLATION_DEPTH = 56`**, chosen from step-2 validation results only. It is the deepest depth where the plain net still trains (train error 22.0%, three seeds) but is clearly degraded against ResNet-56 (3.9%). At 80 and deeper, plain nets barely learn, so ablations there could not show which fix helps. Step 4: 19 runs, forecast 3.20 GPU-h, $2.34.
 
+**Step 4 and plain-80 re-run collected (7 December 2026).** All 19 ablations ended; 18 finished, ResNet-56 without normalisation diverged at epoch 1. Plain-80 in float32 finished at 59.66% val error.
+
+**Test set used once (7 December 2026)**, `results/summaries/test_eval.json`, at commit 54a192e. 86 finished models from steps 1–4 and the ViT; diverged runs have no final model and are excluded. Before running, `evaluate_test` was changed to use float16 only for runs that trained in it, and to keep a copy on the Volume. Step 1 test error (paper): ResNet-20 8.48 (8.75), ResNet-32 7.76 (7.51), ResNet-44 7.35 (7.17), ResNet-56 7.60 (6.97); ResNet-218 7.05; ViT 18.64. Test errors follow validation errors closely for CIFAR; SVHN test error is about 1 point lower than validation for every model. Budget after this: $15.57 of $24 (part not yet billed).
+
 ---
 
 ## 10. Working rules (from the master prompt)
