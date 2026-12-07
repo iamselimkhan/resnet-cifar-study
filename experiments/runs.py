@@ -147,10 +147,14 @@ def evaluate_test(ids: list) -> dict:
         t = cache[s["dataset"]]
         model = build_model(s, t["num_classes"]).cuda().to(memory_format=torch.channels_last)
         model.load_state_dict(torch.load(f"{VOL}/runs/{rid}/final.pt", map_location="cuda"))
-        v = evaluate(model, t["x_test"], t["y_test"], t["mean"], t["std"], t["num_classes"], s["amp"])
+        # float16 only if the run actually trained in it (the guard switched some runs to float32)
+        v = evaluate(model, t["x_test"], t["y_test"], t["mean"], t["std"], t["num_classes"], res.get("amp_used", s["amp"]))
         out[rid] = {"test_err": v["err"], "test_loss": v["loss"], "class_correct": v["class_correct"],
                     "class_total": v["class_total"], "final_val_err": res["final_val_err"]}
         print(rid, round(v["err"], 2), flush=True)
+    with open(f"{VOL}/test_eval.json", "w") as f:  # copy on the Volume, in case the laptop loses the reply
+        json.dump(out, f, indent=1)
+    volume.commit()
     return out
 
 
