@@ -1,0 +1,62 @@
+{
+ "dataset": "cifar10",
+ "method": "rf",
+ "seed": 0,
+ "n_train": 45000,
+ "n_val": 5000,
+ "candidates": [
+  {
+   "value": 1,
+   "fit_s": 14.7,
+   "train_err": 0.0,
+   "val_err": 45.800000000000004
+  },
+  {
+   "value": 5,
+   "fit_s": 12.4,
+   "train_err": 0.8777777777777779,
+   "val_err": 47.14
+  }
+ ],
+ "hog_dims": 324,
+ "hog_s": 21.8,
+ "chosen": {
+  "value": 1,
+  "fit_s": 14.7,
+  "train_err": 0.0,
+  "val_err": 45.800000000000004
+ },
+ "test_err": 45.39,
+ "class_correct": [
+  625,
+  704,
+  373,
+  289,
+  488,
+  464,
+  686,
+  575,
+  614,
+  643
+ ],
+ "class_total": [
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000
+ ],
+ "total_s": 58.6,
+ "id": "cifar10-hog-rf-s0",
+ "git": "cde0efbc96875dd87d00c403106a4e7116640015",
+ "versions": {
+  "python": "3.11.12",
+  "sklearn": "1.9.1",
+  "skimage": "0.26.0"
+ }
+}

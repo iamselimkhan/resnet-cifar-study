@@ -1,0 +1,62 @@
+{
+ "dataset": "cifar10",
+ "method": "svm",
+ "seed": 0,
+ "n_train": 45000,
+ "n_val": 5000,
+ "candidates": [
+  {
+   "value": 1.0,
+   "fit_s": 310.5,
+   "train_err": 16.92222222222222,
+   "val_err": 35.22
+  },
+  {
+   "value": 10.0,
+   "fit_s": 366.7,
+   "train_err": 0.0,
+   "val_err": 34.2
+  }
+ ],
+ "hog_dims": 324,
+ "hog_s": 20.7,
+ "chosen": {
+  "value": 10.0,
+  "fit_s": 366.7,
+  "train_err": 0.0,
+  "val_err": 34.2
+ },
+ "test_err": 34.489999999999995,
+ "class_correct": [
+  739,
+  797,
+  540,
+  449,
+  616,
+  516,
+  733,
+  682,
+  724,
+  755
+ ],
+ "class_total": [
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000
+ ],
+ "total_s": 1774.0,
+ "id": "cifar10-hog-svm-s0",
+ "git": "cde0efbc96875dd87d00c403106a4e7116640015",
+ "versions": {
+  "python": "3.11.12",
+  "sklearn": "1.9.1",
+  "skimage": "0.26.0"
+ }
+}

@@ -1,0 +1,297 @@
+{
+ "dataset": "cifar10",
+ "method": "perceptron",
+ "seed": 0,
+ "n_train": 45000,
+ "n_val": 5000,
+ "candidates": [
+  {
+   "epochs": 1,
+   "train_err": 72.03333333333333,
+   "val_err": 74.33999999999999
+  },
+  {
+   "epochs": 2,
+   "train_err": 69.97555555555556,
+   "val_err": 72.14
+  },
+  {
+   "epochs": 3,
+   "train_err": 73.32,
+   "val_err": 75.9
+  },
+  {
+   "epochs": 4,
+   "train_err": 70.57777777777777,
+   "val_err": 72.54
+  },
+  {
+   "epochs": 5,
+   "train_err": 74.5911111111111,
+   "val_err": 77.92
+  },
+  {
+   "epochs": 6,
+   "train_err": 69.67333333333333,
+   "val_err": 73.08
+  },
+  {
+   "epochs": 7,
+   "train_err": 70.97555555555556,
+   "val_err": 73.76
+  },
+  {
+   "epochs": 8,
+   "train_err": 69.99555555555555,
+   "val_err": 73.56
+  },
+  {
+   "epochs": 9,
+   "train_err": 69.05111111111111,
+   "val_err": 72.76
+  },
+  {
+   "epochs": 10,
+   "train_err": 68.78888888888889,
+   "val_err": 72.02
+  },
+  {
+   "epochs": 11,
+   "train_err": 71.25111111111111,
+   "val_err": 75.12
+  },
+  {
+   "epochs": 12,
+   "train_err": 68.84666666666666,
+   "val_err": 73.02
+  },
+  {
+   "epochs": 13,
+   "train_err": 70.12666666666667,
+   "val_err": 73.61999999999999
+  },
+  {
+   "epochs": 14,
+   "train_err": 70.94666666666667,
+   "val_err": 74.88
+  },
+  {
+   "epochs": 15,
+   "train_err": 70.3,
+   "val_err": 74.33999999999999
+  },
+  {
+   "epochs": 16,
+   "train_err": 70.67333333333333,
+   "val_err": 75.0
+  },
+  {
+   "epochs": 17,
+   "train_err": 68.68888888888888,
+   "val_err": 73.36
+  },
+  {
+   "epochs": 18,
+   "train_err": 69.3488888888889,
+   "val_err": 73.46000000000001
+  },
+  {
+   "epochs": 19,
+   "train_err": 68.75555555555556,
+   "val_err": 73.72
+  },
+  {
+   "epochs": 20,
+   "train_err": 70.52444444444444,
+   "val_err": 75.33999999999999
+  },
+  {
+   "epochs": 21,
+   "train_err": 68.58,
+   "val_err": 72.74000000000001
+  },
+  {
+   "epochs": 22,
+   "train_err": 68.87555555555555,
+   "val_err": 73.6
+  },
+  {
+   "epochs": 23,
+   "train_err": 68.69555555555556,
+   "val_err": 73.61999999999999
+  },
+  {
+   "epochs": 24,
+   "train_err": 67.74888888888889,
+   "val_err": 72.26
+  },
+  {
+   "epochs": 25,
+   "train_err": 69.73777777777778,
+   "val_err": 74.18
+  },
+  {
+   "epochs": 26,
+   "train_err": 70.16666666666667,
+   "val_err": 74.7
+  },
+  {
+   "epochs": 27,
+   "train_err": 69.27555555555556,
+   "val_err": 73.2
+  },
+  {
+   "epochs": 28,
+   "train_err": 69.91111111111111,
+   "val_err": 73.98
+  },
+  {
+   "epochs": 29,
+   "train_err": 72.08,
+   "val_err": 75.52
+  },
+  {
+   "epochs": 30,
+   "train_err": 68.44888888888889,
+   "val_err": 73.34
+  },
+  {
+   "epochs": 31,
+   "train_err": 69.90222222222222,
+   "val_err": 74.58
+  },
+  {
+   "epochs": 32,
+   "train_err": 69.2511111111111,
+   "val_err": 73.8
+  },
+  {
+   "epochs": 33,
+   "train_err": 69.9688888888889,
+   "val_err": 74.58
+  },
+  {
+   "epochs": 34,
+   "train_err": 70.77777777777777,
+   "val_err": 75.62
+  },
+  {
+   "epochs": 35,
+   "train_err": 69.83333333333334,
+   "val_err": 75.02
+  },
+  {
+   "epochs": 36,
+   "train_err": 69.92444444444445,
+   "val_err": 74.82
+  },
+  {
+   "epochs": 37,
+   "train_err": 69.58,
+   "val_err": 73.11999999999999
+  },
+  {
+   "epochs": 38,
+   "train_err": 69.58888888888889,
+   "val_err": 74.38
+  },
+  {
+   "epochs": 39,
+   "train_err": 69.52666666666667,
+   "val_err": 74.78
+  },
+  {
+   "epochs": 40,
+   "train_err": 66.57333333333332,
+   "val_err": 71.86
+  },
+  {
+   "epochs": 41,
+   "train_err": 70.68222222222222,
+   "val_err": 75.36
+  },
+  {
+   "epochs": 42,
+   "train_err": 65.90888888888888,
+   "val_err": 71.89999999999999
+  },
+  {
+   "epochs": 43,
+   "train_err": 67.14666666666666,
+   "val_err": 72.14
+  },
+  {
+   "epochs": 44,
+   "train_err": 69.05555555555556,
+   "val_err": 73.88
+  },
+  {
+   "epochs": 45,
+   "train_err": 66.98444444444445,
+   "val_err": 73.56
+  },
+  {
+   "epochs": 46,
+   "train_err": 66.7,
+   "val_err": 73.11999999999999
+  },
+  {
+   "epochs": 47,
+   "train_err": 70.91333333333333,
+   "val_err": 75.72
+  },
+  {
+   "epochs": 48,
+   "train_err": 71.79777777777778,
+   "val_err": 76.98
+  },
+  {
+   "epochs": 49,
+   "train_err": 68.83111111111111,
+   "val_err": 74.56
+  },
+  {
+   "epochs": 50,
+   "train_err": 70.60888888888888,
+   "val_err": 75.98
+  }
+ ],
+ "chosen": {
+  "epochs": 40,
+  "train_err": 66.57333333333332,
+  "val_err": 71.86
+ },
+ "test_err": 72.05,
+ "class_correct": [
+  285,
+  356,
+  212,
+  325,
+  223,
+  143,
+  237,
+  329,
+  407,
+  278
+ ],
+ "class_total": [
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000,
+  1000
+ ],
+ "total_s": 89.0,
+ "id": "cifar10-perceptron-s0",
+ "git": "cde0efbc96875dd87d00c403106a4e7116640015",
+ "versions": {
+  "python": "3.11.12",
+  "sklearn": "1.9.1",
+  "skimage": "0.26.0"
+ }
+}

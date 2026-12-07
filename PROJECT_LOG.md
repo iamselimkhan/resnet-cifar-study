@@ -508,6 +508,24 @@ Weight-gradient norm at initialisation (largest layer): ResNets ≤ 26.8 (all de
 
 **Test set used once (7 December 2026)**, `results/summaries/test_eval.json`, at commit 54a192e. 86 finished models from steps 1–4 and the ViT; diverged runs have no final model and are excluded. Before running, `evaluate_test` was changed to use float16 only for runs that trained in it, and to keep a copy on the Volume. Step 1 test error (paper): ResNet-20 8.48 (8.75), ResNet-32 7.76 (7.51), ResNet-44 7.35 (7.17), ResNet-56 7.60 (6.97); ResNet-218 7.05; ViT 18.64. Test errors follow validation errors closely for CIFAR; SVHN test error is about 1 point lower than validation for every model. Budget after this: $15.57 of $24 (part not yet billed).
 
+**Baselines (algorithm comparison, not part of the reproduction; 7 December 2026).** Scope decision: all three datasets, run on Modal rather than the laptop. MLP and small CNN (`models/baselines.py`) use the same trainer, data split and 40-epoch schedule as step 2, lr 0.01, seeds 0–2. The classical methods (`training/classical.py`) use seed 0 only, because they are deterministic or nearly so. Their grids were fixed in advance. Each job chooses its setting on validation, then scores that one choice on the test set once, inside the job. Smoke and timing checks all passed first (`results/summaries/baselines_check.json`).
+
+MLP/CNN, 18 runs, all finished. Test set used once for these, in `results/summaries/test_eval_baselines.json` at cde0efb. Values are mean over seeds 0–2; test ± sd.
+
+| dataset | MLP val | MLP test | CNN val | CNN test |
+|---|---|---|---|---|
+| CIFAR-10 | 40.89 | 41.91 ± 0.22 | 14.85 | 15.21 ± 0.25 |
+| CIFAR-100 | 70.61 | 69.89 ± 0.07 | 45.32 | 44.10 ± 0.28 |
+| SVHN | 13.64 | 14.27 ± 0.29 | 5.57 | 4.70 ± 0.05 |
+
+Classical, seed 0, val / test error (%). HOG+SVM is still running.
+
+| dataset | perceptron | HOG+RF | HOG+DT |
+|---|---|---|---|
+| CIFAR-10 | 71.86 / 72.05 | 45.80 / 45.39 | 68.74 / 68.54 |
+| CIFAR-100 | 91.38 / 91.58 | 78.74 / 77.99 | 93.58 / 93.05 |
+| SVHN | 81.55 / 84.32 | 23.41 / 24.34 | 38.98 / 41.00 |
+
 ---
 
 ## 10. Working rules (from the master prompt)
