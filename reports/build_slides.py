@@ -65,6 +65,15 @@ def pic(slide, name, x, y, w=None, h=None):
     return slide.shapes.add_picture(str(FIG / f"{name}.png"), x, y, w, h)
 
 
+def sci(v):
+    """3.44e-06 -> 3.4e-6, 0.0459 -> 0.046 (two significant digits, short exponent)."""
+    x = float(v)
+    if abs(x) < 1e-3:
+        m, e = f"{x:.1e}".split("e")
+        return f"{m}e{int(e)}"
+    return f"{x:.2g}"
+
+
 def footer(slide, txt):
     text(slide, Inches(0.6), Inches(6.95), Inches(12.2), Inches(0.4), [txt], 11, MUTED)
 
@@ -208,7 +217,7 @@ def s_grad_init():
         f"plain-164:  {float(p164[4]):.3g}×".replace("e+", "e"),
         f"ResNet-164: {float(r164[4]):.1f}×",
         "",
-        "Largest plain gradient always next to the input (layer 2).",
+        "For every plain depth ≥ 20 the largest gradient is next to the input (layer 2).",
     ], 17)
 
 
@@ -222,8 +231,8 @@ def s_grad_train():
             "learn. One seed per depth — an observation, not proof of cause.")
     pic(s, "fig12_gradients_over_training", Inches(1.4), Inches(1.6), h=Inches(4.2))
     text(s, Inches(0.6), Inches(6.0), Inches(12.2), Inches(1.0), [
-        f"First-layer gradient after warm-up — plain-110: {p110[3]} to {p110[4]};  ResNet-110: {r110[3]} to "
-        f"{r110[4]}.  The shortcut term in Π(I + ∂F/∂x) keeps every layer on the output's scale."], 15)
+        f"First-layer gradient after warm-up — plain-110: {sci(p110[3])} to {sci(p110[4])};  ResNet-110: "
+        f"{sci(r110[3])} to {sci(r110[4])}.  The shortcut term in Π(I + ∂F/∂x) keeps every layer on the output's scale."], 15)
 
 
 def s_datasets():
@@ -310,8 +319,10 @@ def s_limits():
         "reproduction.",
         "• Ablations: one depth, one setting per technique, no tuning.",
         "• ResNet-110 (full recipe) and ResNet-1202 not run — budget.",
-        "• Plain-80/110/164 trained in float32, the rest in float16; Gate 5 showed this is not the cause.",
-        "• One failed run (plain-80 in float16) — reported and repeated in float32.",
+        "• Plain-80/110/164 trained in float32, the rest in float16. Gate 5: plain-110 also fails in float32 "
+        "(89.62 % val error after 5 epochs), so float16 is not what breaks it.",
+        "• Two failed runs, both reported: plain-80 in float16 (repeated in float32) and ResNet-56 without "
+        "normalisation (an ablation result).",
         "• Gradient probes show correlation with failure, not a controlled causal test.",
     ], 19)
 
@@ -320,13 +331,14 @@ def s_demo():
     s = new("Live demo", "Demonstration",
             "Run: python demo/app.py. Pick a validation image (never seen in training), choose plain or ResNet and "
             "a depth, show prediction and confidence. Then 'Compare all models' on the same image: plain-110 "
-            "gives near-random answers, ResNet-110 is confident and right.")
+            "gives near-random answers (about 10 % per class); ResNet-110 is usually right (about 9 in 10 validation "
+            "images) and confident — but it can also be confidently wrong, which is worth pointing out.")
     text(s, Inches(0.6), Inches(1.8), Inches(12.2), Inches(5), [
         "• python demo/app.py",
         "• Choose **plain** or **ResNet** and a depth (20, 56, 110) — CIFAR-10 models from the depth study.",
         "• Pick a validation image or open your own picture.",
         "• See the predicted class and confidence; **compare all models** on the same image.",
-        "• Expect: plain-110 is close to guessing; ResNet-110 is confident.",
+        "• Expect: plain-110 is close to guessing; ResNet-110 is right about 9 times in 10.",
     ], 20)
 
 

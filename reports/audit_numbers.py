@@ -57,8 +57,11 @@ def explained(tok, vals):
     if tok in KNOWN:
         return True
     x = float(tok)
-    if "e" in tok.lower():  # 2.83e10: three significant digits
-        return any(v != 0 and abs(v - x) / abs(x) < 0.006 for v in vals)
+    if "e" in tok.lower():  # 2.83e10 / 3.4e-6: tolerance = half a unit in the last written mantissa digit
+        mant, exp = tok.lower().split("e")
+        dec = len(mant.split(".")[1]) if "." in mant else 0
+        tol = 0.5 * 10 ** (int(exp) - dec) * (1 + 1e-9)
+        return any(abs(v - x) <= tol for v in vals)
     dec = len(tok.split(".")[1])
     tol = 0.5 * 10 ** (-dec) + 1e-9
     return any(abs(v - x) <= tol for v in vals) or any(abs(abs(v) - abs(x)) <= tol for v in vals)

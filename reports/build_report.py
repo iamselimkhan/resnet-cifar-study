@@ -775,8 +775,9 @@ def limitations():
         "attempted, so the question “how deep can ResNets go before they overfit” is answered only up to 218 "
         "layers.",
         "**Precision.** Plain-80/110/164 trained in float32, everything else in float16 (checked by Gate 5).",
-        "**One failed run.** Plain-80 first diverged in float16 because the float16 guard's threshold was too "
-        "high; it was re-run in float32 with a lower threshold, and the failed run stays on record (Appendix B).",
+        "**Failed runs.** Two. Plain-80 first diverged in float16 because the float16 guard's threshold was too "
+        "high; it was re-run in float32 with a lower threshold, and the failed run stays on record (Appendix B). "
+        "ResNet-56 without normalisation diverged in its first epoch; this is reported as an ablation result.",
         "**Gradient probes** use one fixed batch of 256 images and record weight-gradient norms; they show "
         "correlation with failure, not a controlled causal test.",
         "**Image size and datasets.** Only 32×32 images; no ImageNet-scale experiments.",
