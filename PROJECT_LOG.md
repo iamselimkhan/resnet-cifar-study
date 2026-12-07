@@ -518,7 +518,7 @@ MLP/CNN, 18 runs, all finished. Test set used once for these, in `results/summar
 | CIFAR-100 | 70.61 | 69.89 ± 0.07 | 45.32 | 44.10 ± 0.28 |
 | SVHN | 13.64 | 14.27 ± 0.29 | 5.57 | 4.70 ± 0.05 |
 
-Classical, seed 0, val / test error (%). HOG+SVM is still running.
+Classical, seed 0, val / test error (%). HOG+SVM on CIFAR-10 (C = 10 chosen): 34.20 / 34.49; on CIFAR-100 and SVHN it is still running.
 
 | dataset | perceptron | HOG+RF | HOG+DT |
 |---|---|---|---|
