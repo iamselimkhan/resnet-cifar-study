@@ -60,7 +60,8 @@ def load_train_val(name: str, device, n_train: int | None = None, n_val: int | N
 
 
 def load_test(name: str, device) -> dict:
-    """The official test set. Used once, at the very end, by evaluate_test only."""
+    """The official test set. Used once, at the very end: by evaluate_test (experiments/runs.py) and by the
+    classical baselines after their setting is chosen on validation (training/classical.py). Never by the trainer."""
     x, y = _official(name, train=False)
     mean, std = load_stats(name, device)
     return {"x_test": torch.from_numpy(x).to(device), "y_test": torch.from_numpy(y).to(device),

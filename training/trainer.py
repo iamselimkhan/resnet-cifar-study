@@ -38,6 +38,7 @@ AMP_GRAD_LIMIT = 1e3  # weight-gradient norm at initialisation above which a run
 # runs: plain-56 max 290 and every ResNet (up to 218 layers) max 27 trained fine in float16; plain-80 and deeper failed.
 
 from models.cifar_resnet import CifarResNet
+from models.baselines import MLP, SmallCNN
 from models.vit import ViT
 from training import data as D
 
@@ -85,6 +86,10 @@ def build_model(s: dict, num_classes: int) -> nn.Module:
         return CifarResNet(s["depth"], s["residual"], s["norm"], s["act"], s["init"], s["zero_init"], num_classes)
     if s["model"] == "vit":
         return ViT(num_classes)
+    if s["model"] == "mlp":
+        return MLP(num_classes)
+    if s["model"] == "cnn":
+        return SmallCNN(num_classes)
     raise ValueError(f"unknown model {s['model']!r}")
 
 

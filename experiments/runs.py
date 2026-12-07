@@ -6,8 +6,13 @@
     python experiments/runs.py collect            # copy result.json + probes.json to results/runs/<id>/
     python experiments/runs.py gate1|gate2|gate3  # checks before any full run (PROJECT_LOG.md section 5)
     python experiments/runs.py test-eval <steps>  # ONCE, at the very end: test-set errors of the final models
+                                                  # (`test-eval baselines` separately, for the MLP and CNN)
+    python experiments/runs.py baselines-check    # smoke check of all baselines on small subsets, no test set
+    python experiments/runs.py classical-launch   # perceptron + HOG/SVM/RF/DT jobs on CPU (scored on test once)
+    python experiments/runs.py classical-status   # state of those jobs
 
-Steps: 1 reproduction, 2 depth sweep, 3 cross-dataset, 4 alternative fixes, vit, gate5 (AMP check).
+Steps: 1 reproduction, 2 depth sweep, 3 cross-dataset, 4 alternative fixes, vit, gate5 (AMP check),
+baselines (MLP and small CNN; the classical baselines are separate CPU jobs).
 
 Safety rules built in:
   - the code is deployed from a clean git tree only, and each run records the git commit;
@@ -18,6 +23,7 @@ Safety rules built in:
   - retries=0 (a crash is a bug to look at, not something to repeat), each run gets its own time limit
     (2.5 x its forecast), checkpoints every 5 minutes, and a relaunch resumes from the checkpoint;
   - the test set is read only by evaluate_test, which refuses to run before every run of the given steps
+    has ended (and by each classical baseline job, once, after it has chosen its setting on validation);
     has ended.
 """
 import datetime
@@ -53,6 +59,15 @@ image = (modal.Image.debian_slim(python_version="3.11")
 volume = modal.Volume.from_name(VOLUME_NAME)
 app = modal.App(APP_NAME, image=image)
 GPU_KW = dict(gpu="T4", volumes={VOL: volume}, cpu=2.0, memory=6144, retries=0, scaledown_window=2)
+# Classical baselines: their own image, so the training image above stays exactly as it was.
+classical_image = (modal.Image.debian_slim(python_version="3.11")
+                   .pip_install_from_requirements(str(PROJECT_ROOT / "requirements.txt"))
+                   .pip_install("scikit-learn==1.9.1", "scikit-image==0.26.0")
+                   .add_local_python_source("models", "training", "tests"))
+CPU_KW = dict(image=classical_image, volumes={VOL: volume}, cpu=4.0, memory=8192, retries=0, scaledown_window=2)
+CPU_RATE_USD_PER_H = 4 * 0.0473 + 8 * 0.0080   # Modal list price: per core-hour and per GiB-hour
+CLASSICAL_DATASETS = ("cifar10", "cifar100", "svhn")
+CLASSICAL_METHODS = ("perceptron", "svm", "rf", "dt")
 
 
 # =============================================================================================
@@ -130,7 +145,7 @@ def smoke(specs: list, timing_specs: list) -> dict:
 
 
 @app.function(timeout=3600, **GPU_KW)
-def evaluate_test(ids: list) -> dict:
+def evaluate_test(ids: list, name: str = "test_eval.json") -> dict:
     """Test-set error of each run's final model. Called once, at the end of the project."""
     import torch
 
@@ -152,9 +167,52 @@ def evaluate_test(ids: list) -> dict:
         out[rid] = {"test_err": v["err"], "test_loss": v["loss"], "class_correct": v["class_correct"],
                     "class_total": v["class_total"], "final_val_err": res["final_val_err"]}
         print(rid, round(v["err"], 2), flush=True)
-    with open(f"{VOL}/test_eval.json", "w") as f:  # copy on the Volume, in case the laptop loses the reply
+    with open(f"{VOL}/{name}", "w") as f:  # copy on the Volume, in case the laptop loses the reply
         json.dump(out, f, indent=1)
     volume.commit()
+    return out
+
+
+@app.function(timeout=MAX_TIMEOUT_S, max_containers=12, **CPU_KW)
+def classical_run(job: dict) -> dict:
+    """One classical baseline: choose its setting on validation, then score it on the test set once.
+    The result goes to /vol/baselines/<id>.json; an existing result is never overwritten."""
+    import os
+    import platform
+
+    import sklearn
+    import skimage
+
+    from training.classical import run
+    volume.reload()
+    path = f"{VOL}/baselines/{job['id']}.json"
+    if os.path.exists(path):
+        raise RuntimeError(f"{path} exists: this baseline has already been scored on the test set")
+    r = run(job["dataset"], job["method"], job["seed"], test=True)
+    r.update(id=job["id"], git=job["git"], versions={"python": platform.python_version(),
+             "sklearn": sklearn.__version__, "skimage": skimage.__version__})
+    os.makedirs(f"{VOL}/baselines", exist_ok=True)
+    with open(path, "w") as f:
+        json.dump(r, f, indent=1)
+    volume.commit()
+    return {k: r[k] for k in ("id", "chosen", "test_err", "total_s")}
+
+
+@app.function(timeout=2 * 3600, **CPU_KW)
+def classical_check(jobs: list) -> dict:
+    """Smoke check / timing on small subsets. Validation only: never loads the test set."""
+    import traceback
+
+    from training.classical import run
+    out = {}
+    for j in jobs:
+        t = time.time()
+        try:
+            out[j["name"]] = run(j["dataset"], j["method"], 0, j["n_train"], j["n_val"], test=False, grid=j.get("grid"))
+        except Exception:
+            out[j["name"]] = {"error": traceback.format_exc()[-3000:]}
+        out[j["name"]]["wall_s"] = round(time.time() - t, 1)
+        print(j["name"], out[j["name"]].get("chosen"), out[j["name"]]["wall_s"], flush=True)
     return out
 
 
@@ -171,8 +229,8 @@ TRAIN_SIZE = {"cifar10": 45_000, "cifar100": 45_000, "svhn": 65_931}
 
 def run_id(s: dict) -> str:
     g = {**DEFAULT_ID_FIELDS, **s}
-    if g["model"] == "vit":
-        return f"{g['dataset']}-vit-lr{g['lr']}-e{g['epochs']}-s{g['seed']}"
+    if g["model"] in ("vit", "mlp", "cnn"):
+        return f"{g['dataset']}-{g['model']}-lr{g['lr']}-e{g['epochs']}-s{g['seed']}"
     parts = [g["dataset"], f"{'res' if g['residual'] else 'plain'}{g['depth']}", g["norm"], g["act"], g["init"]]
     if g["zero_init"]:
         parts.append("zi")
@@ -193,6 +251,18 @@ def vit_spec(epochs=100) -> dict:
              weight_decay=0.05, schedule="cosine", warmup_iters=5 * 351, clip=1.0)
     s["id"] = run_id(s)
     return s
+
+
+def baseline_spec(model: str, dataset: str, seed: int, epochs: int = SHORT) -> dict:
+    """MLP / small CNN: same trainer, data pipeline and 40-epoch schedule as the sweep, but lr 0.01
+    (no normalisation layers, so the ResNet's 0.1 is too large). Fixed before any baseline was run."""
+    s = dict(step="baselines", dataset=dataset, model=model, epochs=epochs, seed=seed, lr=0.01)
+    s["id"] = run_id(s)
+    return s
+
+
+def classical_id(dataset: str, method: str, seed: int = 0) -> str:
+    return f"{dataset}-{'perceptron' if method == 'perceptron' else 'hog-' + method}-s{seed}"
 
 
 ABLATIONS = [dict(norm="gn"), dict(norm="ln"), dict(norm="none"), dict(init="xavier"), dict(init="orthogonal"),
@@ -220,6 +290,8 @@ def manifest(step: str) -> list:
         runs.append(make(4, "cifar10", ABLATION_DEPTH, True, zero_init=True))
     elif step == "vit":
         runs = [vit_spec()]
+    elif step == "baselines":
+        runs = [baseline_spec(m, ds, sd) for ds in CLASSICAL_DATASETS for m in ("mlp", "cnn") for sd in (0, 1, 2)]
     elif step == "gate5":  # is float16 mixed precision safe for the hardest cases? (fp32 vs AMP, 5 epochs)
         runs = [make("gate5", "cifar10", 110, False, 5, amp=a) for a in (True, False)]
         runs += [make("gate5", "cifar10", 56, True, 5, norm="none", amp=a) for a in (True, False)]
@@ -239,7 +311,7 @@ def manifest(step: str) -> list:
 # Forecast (seconds per epoch on a T4 at 45k images, measured in the timing test)
 # =============================================================================================
 EPOCH_S = {8: 2.3, 14: 3.3, 20: 4.4, 32: 6.7, 44: 9.2, 56: 11.4, 80: 15.6, 110: 21.9, 164: 31.1, 218: 42.1}
-EXTRA_S = {"vit": 10.6}        # 80, 164 and ViT measured in gate 2 (one full epoch each)
+EXTRA_S = {"vit": 10.6, "mlp": 2.0, "cnn": 3.0}  # 80, 164 and ViT measured in gate 2; mlp/cnn guessed
 NORM_FACTOR = {"bn": 1.0, "gn": 16.5 / 11.4, "ln": 16.5 / 11.4, "none": 7.6 / 11.4}
 PLAIN_FACTOR = 0.91            # plain/residual speed, timing test (10.4/11.4, 20.0/21.9)
 FP32_FACTOR = 25.9 / 11.4
@@ -250,12 +322,12 @@ STARTUP_S = 40
 def likely_fp32(s: dict) -> bool:
     """Runs the trainer's float16 guard is expected to switch to float32 (gate 5: plain-110 and no-norm
     ResNet-56 have weight-gradient norms above 1e4 at initialisation; plain-56 does not). Forecast only."""
-    return s.get("model") != "vit" and ((not s["residual"] and s["depth"] > 56) or s.get("norm") == "none")
+    return s.get("model", "resnet") == "resnet" and ((not s["residual"] and s["depth"] > 56) or s.get("norm") == "none")
 
 
 def epoch_seconds(s: dict) -> float:
-    if s.get("model") == "vit":
-        base = EXTRA_S["vit"]
+    if s.get("model", "resnet") != "resnet":
+        base = EXTRA_S[s["model"]]
     else:
         d = s["depth"]
         if d in EPOCH_S:
@@ -465,7 +537,15 @@ def cmd_collect() -> None:
             dst.parent.mkdir(parents=True, exist_ok=True)
             dst.write_bytes(b"".join(vol.read_file(e.path)))
             n += 1
-    print(f"Copied {n} files to {RESULTS_DIR}")
+    try:
+        for e in vol.listdir("baselines"):
+            dst = PROJECT_ROOT / "results" / "baselines" / e.path.split("/")[-1]
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(b"".join(vol.read_file(e.path)))
+            n += 1
+    except Exception:  # no classical baseline has finished yet
+        pass
+    print(f"Copied {n} files to {RESULTS_DIR} and results/baselines")
 
 
 def _save_summary(name: str, obj) -> Path:
@@ -621,7 +701,10 @@ def cmd_gate3() -> None:
 
 
 def cmd_test_eval(steps: list) -> None:
-    out_file = SUMMARIES / "test_eval.json"
+    if "baselines" in steps and steps != ["baselines"]:
+        raise SystemExit("Evaluate the baselines on their own: test-eval baselines")
+    name = "test_eval_baselines.json" if steps == ["baselines"] else "test_eval.json"
+    out_file = SUMMARIES / name
     if out_file.exists():
         raise SystemExit(f"{out_file} exists: the test set has already been used. Not running again.")
     specs = [s for st in steps for s in manifest(st)]
@@ -632,9 +715,86 @@ def cmd_test_eval(steps: list) -> None:
     ids = [i for i, (st, _) in states.items() if st == "finished"]
     budget_check([], extra_usd=0.2)
     deploy()
-    out = fn("evaluate_test").remote(ids)
-    _save_summary("test_eval.json", {"utc": _now(), "steps": steps, "git": clean_commit(), "results": out})
+    out = fn("evaluate_test").remote(ids, name)
+    _save_summary(name, {"utc": _now(), "steps": steps, "git": clean_commit(), "results": out})
     print(f"Saved {out_file}")
+
+
+def classical_jobs() -> list:
+    return [dict(id=classical_id(ds, m), dataset=ds, method=m, seed=0)
+            for ds in CLASSICAL_DATASETS for m in CLASSICAL_METHODS]
+
+
+def cmd_baselines_check() -> None:
+    """MLP and CNN: 2-epoch smoke runs (stopped after 1 and resumed) + one full-size timing epoch each.
+    Classical: every method on 5,000 training / 1,000 validation images, to check it works and to time the SVM."""
+    commit = clean_commit()
+    small = [{**baseline_spec(m, ds, 0, epochs=2), "n_train": 1024, "n_val": 512}
+             for m in ("mlp", "cnn") for ds in CLASSICAL_DATASETS]
+    for x in small:
+        x["id"] = "smoke-" + x["id"]
+    timing = [{**baseline_spec(m, "cifar10", 0, epochs=1)} for m in ("mlp", "cnn")]
+    for x in timing:
+        x["id"] = "timing-" + x["id"]
+    jobs = [dict(name=f"{ds}-{m}-5k", dataset=ds, method=m, n_train=5000, n_val=1000,
+                 grid=[1.0] if m == "svm" else None)
+            for ds in CLASSICAL_DATASETS for m in CLASSICAL_METHODS]
+    budget_check([], extra_usd=0.6)
+    deploy()
+    print("Deep baselines (T4) and classical baselines (CPU), in parallel...")
+    deep = fn("smoke").spawn(small, timing)
+    classical = fn("classical_check").spawn(jobs)
+    d, c = _wait(deep, limit_s=3 * 3600), _wait(classical, limit_s=3 * 3600)
+    out = {"git": commit, "utc": _now(), "deep": d, "classical": c}
+    p = _save_summary("baselines_check.json", out)
+    bad = [k for k, v in d["smoke"].items() if v["status"] != "finished" or v.get("resumes") != 1 or v.get("epochs") != 2]
+    bad += [k for k, v in d["timing"].items() if v["status"] != "finished"]
+    bad += [k for k, v in c.items() if "error" in v]
+    for k, v in {**d["smoke"], **d["timing"]}.items():
+        print(f"  {'FAIL' if k in bad else 'ok  '}  {k:50s} {v.get('status')} val_err {v.get('val_err')} "
+              f"epoch_s {v.get('epoch_s')} probes {v.get('probes')}" + ((" | " + v.get("error", "")[-800:]) if k in bad else ""))
+    for k, v in c.items():
+        info = v.get("error", "")[-800:] if k in bad else (f"val_err {v['chosen']['val_err']:.2f}  "
+                                                           f"fit {[x.get('fit_s') for x in v['candidates']][:3]} s")
+        print(f"  {'FAIL' if k in bad else 'ok  '}  {k:30s} {v['wall_s']:7.1f} s  {info}")
+    print(f"{'ALL BASELINE CHECKS PASS' if not bad else f'{len(bad)} FAILED'}; saved {p}")
+
+
+def cmd_classical_launch(forecast_usd_total: float) -> None:
+    commit = clean_commit()
+    vol = modal.Volume.from_name(VOLUME_NAME)
+    try:
+        done = {e.path.split("/")[-1][:-5] for e in vol.listdir("baselines")}
+    except Exception:
+        done = set()
+    calls = _load_calls()
+    todo = [j for j in classical_jobs() if j["id"] not in done
+            and not (f"classical:{j['id']}" in calls and _call_state(calls[f"classical:{j['id']}"]["call_id"]) == "running")]
+    print(f"Classical baselines: {len(classical_jobs())} jobs, {len(todo)} to launch.")
+    if not todo:
+        return
+    budget_check([], extra_usd=forecast_usd_total)
+    deploy()
+    f = fn("classical_run")
+    for j in todo:
+        call = f.spawn({**j, "git": commit})
+        calls[f"classical:{j['id']}"] = {"call_id": call.object_id, "launched_utc": _now(), "step": "classical",
+                                          "forecast_usd": round(forecast_usd_total / len(todo), 4), "git": commit}
+        print(f"  launched {j['id']}")
+    _save_calls(calls)
+
+
+def cmd_classical_status() -> None:
+    vol = modal.Volume.from_name(VOLUME_NAME)
+    calls = _load_calls()
+    for j in classical_jobs():
+        r = _read_json(vol, f"baselines/{j['id']}.json")
+        if r:
+            print(f"  {j['id']:28s} done     val {r['chosen']['val_err']:6.2f}  test {r['test_err']:6.2f}  "
+                  f"({r['total_s'] / 60:.0f} min)")
+        else:
+            c = calls.get(f"classical:{j['id']}")
+            print(f"  {j['id']:28s} {_call_state(c['call_id']) if c else 'new'}")
 
 
 if __name__ == "__main__":
@@ -652,6 +812,12 @@ if __name__ == "__main__":
         cmd_collect()
     elif c in ("gate1", "gate2", "gate3"):
         {"gate1": cmd_gate1, "gate2": cmd_gate2, "gate3": cmd_gate3}[c]()
+    elif c == "baselines-check":
+        cmd_baselines_check()
+    elif c == "classical-launch":
+        cmd_classical_launch(float(a[1]))
+    elif c == "classical-status":
+        cmd_classical_status()
     elif c == "test-eval":
         cmd_test_eval(a[1:])
     else:
