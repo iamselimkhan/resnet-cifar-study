@@ -1,2 +1,4 @@
 # Packages for the laptop only (training runs on Modal, so no torch here).
 modal
+matplotlib==3.11.2
+numpy==2.5.5

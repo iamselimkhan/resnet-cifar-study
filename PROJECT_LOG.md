@@ -518,13 +518,24 @@ MLP/CNN, 18 runs, all finished. Test set used once for these, in `results/summar
 | CIFAR-100 | 70.61 | 69.89 ± 0.07 | 45.32 | 44.10 ± 0.28 |
 | SVHN | 13.64 | 14.27 ± 0.29 | 5.57 | 4.70 ± 0.05 |
 
-Classical, seed 0, val / test error (%). HOG+SVM on CIFAR-10 (C = 10 chosen): 34.20 / 34.49; on CIFAR-100 and SVHN it is still running.
+Classical, seed 0, val / test error (%). All 12 jobs finished.
 
-| dataset | perceptron | HOG+RF | HOG+DT |
-|---|---|---|---|
-| CIFAR-10 | 71.86 / 72.05 | 45.80 / 45.39 | 68.74 / 68.54 |
-| CIFAR-100 | 91.38 / 91.58 | 78.74 / 77.99 | 93.58 / 93.05 |
-| SVHN | 81.55 / 84.32 | 23.41 / 24.34 | 38.98 / 41.00 |
+| dataset | perceptron | HOG+SVM | HOG+RF | HOG+DT |
+|---|---|---|---|---|
+| CIFAR-10 | 71.86 / 72.05 | 34.20 / 34.49 | 45.80 / 45.39 | 68.74 / 68.54 |
+| CIFAR-100 | 91.38 / 91.58 | 71.54 / 70.48 | 78.74 / 77.99 | 93.58 / 93.05 |
+| SVHN | 81.55 / 84.32 | 15.68 / 16.04 | 23.41 / 24.34 | 38.98 / 41.00 |
+
+**Analysis: figures and tables (7 December 2026).** `analysis/make_figures.py` reads only the collected files (`results/runs`, the two one-shot test files, `results/baselines`) and writes `results/figures/fig1–fig9` and `results/tables/*.md|csv`. It trains, evaluates and chooses nothing. Test errors in the figures are the ones already recorded at 54a192e / cde0efb. What the figures show, measured:
+
+- **R1, critical depth (fig1, `degradation_cifar10`).** Plain nets are best at depth 14 (train 8.44, test 12.38). Training error then rises with depth: 8.65 at 20, 10.53 at 32, 15.96 at 44, 21.98 at 56, 61.32 at 80, 82.34 at 110, 89.91 at 164. Because the *training* error rises, this is degradation, not overfitting. Degradation starts between depth 20 and 32 (32 is beyond the depth-20 seed spread); from 80 on, the plain nets barely learn.
+- **R2, residual depth (fig1, `reproduction_182ep`).** ResNet training error falls steadily with depth (13.49 at 8 → 3.08 at 164), and test error stays at 9.75–10.43 from depth 32 to 164. ResNet-218 (182 epochs) has the lowest test error, 7.05. No depth we could afford showed ResNet degradation; deeper (1202) was not run because of the budget.
+- **R3, three datasets (fig3, `cross_dataset`).** The same pattern holds on all three. Plain-110 test error is 82.9 (CIFAR-10), 96.2 (CIFAR-100) and 80.2 (SVHN), against ResNet-110's 9.8 / 33.1 / 3.4. On SVHN, plain-56 is still fine (4.1 vs 3.7); on CIFAR-100 the gap is already 63.4 vs 33.6 at depth 56.
+- **R4, ablations (fig4, `ablations_depth56`).** No single change rescued plain-56 to ResNet-56 level (9.90). The best were GELU (18.01) and orthogonal init (21.42), against the default's 23.23. GN, LN and no normalisation made plain-56 much worse (46.89 / 52.59 / 90.00). ResNet-56 was robust to init, clipping and activation (9.41–9.96, except tanh 18.99). It needed normalisation: without it, it diverged in epoch 1; with GN or LN it reached about 20 / 18.
+- **R5, per-layer gradients (fig5–fig7, `gradient_spread_init`).** At initialisation, plain nets' weight-gradient norms *grow* toward the input. The largest is at layer 2 for every plain depth ≥ 20: 0.44 (20), 247 (56), 3.3 × 10⁵ (110), 2.6 × 10⁹ (164). The max/min ratio across layers goes from 5.6 (20) to 2.8 × 10¹⁰ (164). With BN, plain nets *explode* at initialisation rather than vanish. In ResNets the largest gradient is at the output layer (fc), ≤ 26.8, with a max/min ratio of 6.9–137 at every depth. After 40 epochs, plain-110's gradients at the input layers have fallen to about 10⁻⁴, three orders below ResNet-110's. In fig8, plain-110's block responses near the input have std up to about 540 (ResNet: below 1).
+- **Algorithm comparison (fig9, `baselines`).** On every dataset, ResNet-56/110 has the lowest test error; of the baselines the small CNN is best, then HOG+SVM and the MLP (CIFAR-10 34.5 vs 41.9; CIFAR-100 70.5 vs 69.9; SVHN 16.0 vs 14.3), then HOG+RF. The perceptron and HOG+DT are worst. Plain-56 is worse than the 8-layer small CNN on CIFAR-10 and CIFAR-100: 23.2 vs 15.2, and 63.4 vs 44.1. On SVHN it is slightly better (4.1 vs 4.7).
+
+Laptop requirements now include matplotlib 3.11.2 and numpy 2.5.5 (plots only).
 
 ---
 
