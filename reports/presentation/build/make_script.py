@@ -5,7 +5,7 @@ out = []
 out.append("""# Why Do Residual Networks Work? — Slide-by-slide script and design plan
 
 Companion to `ResNet_Presentation.pptx`. Speaker: KHAN MD SELIM. Talk length: about 20 minutes
-(slides 1–33), then questions. Slides 34–49 are backup slides, shown only if asked.
+(slides 1–33), then questions. Slides 34–50 are backup slides, shown only if asked.
 Each note has a **SAY** part (the spoken script, ~2,100 words ≈ 17–18 min at a calm pace) and an
 **IF ASKED** part (detail for questions, not spoken).
 
@@ -36,7 +36,7 @@ Each note has a **SAY** part (the spoken script, ~2,100 words ≈ 17–18 min at
 | Slack for slide changes, animations and a short live demo | | 1.5 |
 | **Total** | | **≈ 20** |
 
-The bracketed time at the start of each note is the target for that slide. If running a full live demo, take the time from slide 25's examples.
+The bracketed time at the start of each note is the target for that slide. If running a full live demo, take the time from slide 26's examples.
 
 ## Slide-by-slide script
 """)

@@ -418,8 +418,8 @@ Our shortcut is "option A": identity, with zero-padding when the number of chann
     iconDot(s, "FiSearch", MX + 0.3, hy + 0.35, 0.7, NAVY, A(3, "fade", "hypi"));
     tx(s, [
       { text: "What we test (R5)", options: { bold: true, fontSize: 16, breakLine: true } },
-      { text: "He et al. argue degradation in plain BN networks is not caused by vanishing gradients. We record the gradient of every layer, at every stage of training, to see what really happens in plain vs residual networks of the same depth. ", options: { fontSize: 14 } },
-      { text: "Our prediction: plain gradients become badly scaled across layers as depth grows; ResNet gradients stay on one scale.", options: { fontSize: 14, bold: true, color: NAVY } },
+      { text: "The formulas are about activation gradients ∂L/∂x. Our probe records two quantities: weight gradients ‖∂L/∂Wₗ‖ of every layer and activation gradients ‖∂L/∂x‖ at every block output. They are related (∂L/∂W combines ∂L/∂x with the layer's input) but not interchangeable, so every chart says which one it shows. ", options: { fontSize: 13.5 } },
+      { text: "Prediction: plain gradients become badly scaled across layers as depth grows; ResNet gradients stay on one scale.", options: { fontSize: 13.5, bold: true, color: NAVY } },
     ], { x: MX + 1.3, y: hy + 0.2, w: CW - 1.6, h: 1.5, objectName: A(3, "fade", "hypt") });
     s.addNotes(`[~60 s] Why should the shortcut matter for training? Look at the chain rule.
 In a plain network, the gradient reaching the input is the output gradient times a product of L Jacobians. A product of many numbers is fragile: if they are slightly larger than one it explodes, slightly smaller and it vanishes — exponentially in depth.
@@ -581,9 +581,9 @@ We are open about deviations: 45k training images, warm-up for every run, std no
     tx(s, "dense probes during the first 400 iterations (warm-up)", { x: tx0, y: 1.72, w: 5, h: 0.3, fontSize: 12, bold: true, color: ORANGE, objectName: A(1, "fade", "w") });
     tx(s, "then once per epoch until the end", { x: tx0 + 0.4 * tw, y: 1.72, w: 5, h: 0.3, fontSize: 12, bold: true, color: BLUE, objectName: A(1, "fade", "w2") });
     const cols = [
-      ["FiCrosshair", "What is measured", ["Per weight tensor: gradient L2 norm, mean |g|, max |g|, weight norm", "Per block: std of each BN output (the paper's 'layer responses')", "Per block: gradient norm at the block output"]],
+      ["FiCrosshair", "Two gradient quantities", ["Weight gradients ‖∂L/∂Wₗ‖ for every conv / FC layer (plus mean and max |g|)", "Activation gradients ‖∂L/∂x‖ at every block output: the quantity in the chain-rule formula", "Also: std of each BN output (the paper's 'layer responses')"]],
       ["FiTarget", "How", ["One fixed batch of 256 training images", "Always in float32, even when training uses float16", "Restores BN statistics and clears gradients: training is unchanged"]],
-      ["FiCheckCircle", "Verified", ["Unit test: probe equals autograd on a tiny network worked out by hand", "Every run has the data, so no separate gradient re-runs were needed", "Re-run live in our notebook: same pattern as the logs"]],
+      ["FiCheckCircle", "Verified", ["Unit test: probe equals autograd on a tiny network worked out by hand", "Weight gradients exported for every run and probe point", "Activation gradients at init re-measured on CPU with the same probe; its weight gradients match the logged runs"]],
     ];
     const cw = (CW - 0.6) / 3;
     cols.forEach(([ic, h, items], i) => {
@@ -623,7 +623,7 @@ It always runs in float32, restores batch-norm statistics and clears gradients, 
       ["1", "Unit tests", "14 / 14 passed", "splits, parameter counts, probe, LR schedule, resume, test-set isolation", TEAL],
       ["2", "Smoke runs", "25 / 27 passed", "the 2 failures exposed the float16 overflow (see Challenges)", ORANGE],
       ["3", "Kill & resume", "passed", "cancelled mid-run → resumed from checkpoint, no epoch repeated", TEAL],
-      ["4", "Pilot", "8.44% val", "full ResNet-20 run vs paper's 8.75% test; 7% faster than forecast", TEAL],
+      ["4", "Pilot", "8.44% val", "rough sanity check only: validation vs the paper's 8.75% test (different splits); test-to-test on slide 15", TEAL],
       ["5", "AMP vs float32", "guard added", "plain-110 overflows in float16 → train it in float32", ORANGE],
     ];
     const gw = (CW - 0.8) / 5;
@@ -676,9 +676,9 @@ In total 86 models were scored once on the test set, and the whole project used 
       title: "CIFAR-10 test error (%), 182 epochs", valAxisMinVal: 0, valAxisMaxVal: 10, valAxisLabelFormatCode: "0", objectName: A(1, "fade", "ch") }));
     const rx = MX + 7.8, rw = MX + CW - rx;
     const items = [
-      ["All within 0.63 points", "Largest gap: ResNet-56, 7.60 vs 6.97. Ours is one seed; our ResNet-56 varies by sd 0.38 across seeds, the paper's ResNet-110 by ±0.16."],
+      ["All within 0.63 points", "Largest gap: ResNet-56, 7.60 vs 6.97. Ours is one seed; our 40-epoch ResNet-56 runs vary by sd 0.38 across seeds, the paper's ResNet-110 by ±0.16."],
       ["Same trend", "Error falls from 20 to 44 layers in both; ResNet-56 is not better than 44 in our single run."],
-      ["Deeper than the paper's grid", "ResNet-218 (our extra): training error 0.01%, test error 7.05% — the best CIFAR-10 result in the project."],
+      ["ResNet-218 (our extra run)", "Same 182-epoch budget as these rows, one seed, no plain-218 trained: training error 0.01%, test error 7.05%."],
       ["Why not identical", "45k vs possibly 50k training images, warm-up for every run, std normalisation, float16."],
     ];
     items.forEach(([h, b], i) => {
@@ -693,7 +693,7 @@ We also went deeper than the paper's main table: a 218-layer ResNet reached 0.01
 
   // ---------------- 16. R1 DEGRADATION ----------------
   {
-    const s = slideContent("Results  ·  R1 critical depth", "Plain networks degrade from between 20 and 32 layers", "Results");
+    const s = slideContent("Results  ·  R1 critical depth", "Plain nets begin to degrade between 20 and 32 layers", "Results");
     const depths = ["8", "14", "20", "32", "44", "56", "80", "110", "164"];
     const plainTr = [13.12, 8.44, 8.65, 10.53, 15.96, 21.98, 61.32, 82.34, 89.91];
     const resTr = [13.49, 7.61, 6.26, 5.01, 4.36, 3.93, 3.68, 3.42, 3.08];
@@ -717,9 +717,9 @@ We also went deeper than the paper's main table: a 218-layer ResNet reached 0.01
       tx(s, [{ text: h, options: { bold: true, fontSize: 14, color: col, breakLine: true } }, { text: b, options: { fontSize: 12, color: SLATE } }],
         { x: rx, y, w: rw, h: 1.0, objectName: A(3 + i, "fade", "p" + i) });
     });
-    card(s, MX, 6.0, CW, 0.68, { fill: { color: ORANGE, transparency: 88 }, line: { color: WHITE, width: 0, transparency: 100 }, objectName: A(7, "fade", "k") });
-    tx(s, [{ text: "Answer to R1:  ", options: { bold: true } }, { text: "degradation starts between depth 20 and 32 (32 is outside the depth-20 seed spread of ±0.38). Training error rises, so it is degradation, not overfitting.  CIFAR-10, 40 epochs.", options: {} }],
-      { x: MX + 0.3, y: 6.0, w: CW - 0.6, h: 0.68, fontSize: 13, valign: "middle", objectName: A(7, "fade", "kt") });
+    card(s, MX, 5.95, CW, 0.85, { fill: { color: ORANGE, transparency: 88 }, line: { color: WHITE, width: 0, transparency: 100 }, objectName: A(7, "fade", "k") });
+    tx(s, [{ text: "Answer to R1:  ", options: { bold: true } }, { text: "plain training error first rises between the tested depths 20 and 32 (8.65 → 10.53%); test error 12.92 ± 0.19 (3 seeds) → 14.41 (1 seed). An observed transition between tested depths, not a precise critical depth. Training error rises, so it is degradation, not overfitting.  CIFAR-10, 40 epochs.", options: {} }],
+      { x: MX + 0.3, y: 5.95, w: CW - 0.6, h: 0.85, fontSize: 12.5, valign: "middle", objectName: A(7, "fade", "kt") });
     s.addNotes(`[~75 s] This is the central result for R1. Left: training error against depth; right: test error. Orange is plain, blue ResNet — same parameters at every depth.
 The plain network is best at depth 14. From there its training error climbs: 10.5 % at 32, 16 % at 44, 22 % at 56 — and from 80 layers it barely learns at all; at 164 layers it is at chance level, 90 % error on ten classes.
 The ResNet goes the opposite way: training error falls at every depth, down to 3 % at 164.
@@ -747,11 +747,11 @@ At depth 20 the two families are almost the same. At 56 the plain net is behind 
 
   // ---------------- 18. R2 RESNET DEPTH ----------------
   {
-    const s = slideContent("Results  ·  R2 residual depth", "ResNets kept improving as deep as we could afford", "Results");
+    const s = slideContent("Results  ·  R2 residual depth", "ResNet training error kept falling up to 164 layers", "Results");
     const stats = [
-      ["13.49% → 3.08%", "ResNet training error, depth 8 → 164 (40 epochs)", BLUE],
-      ["0.01%", "ResNet-218 training error (182 epochs)", BLUE],
-      ["7.05%", "ResNet-218 test error — best in the project", NAVY],
+      ["13.49% → 3.08%", "training error, depth 8 → 164 (40-epoch matched sweep)", BLUE],
+      ["0.01%", "ResNet-218 training error: separate 182-epoch run", BLUE],
+      ["7.05%", "ResNet-218 test error: 182 epochs, no plain-218", NAVY],
     ];
     stats.forEach(([v, l, col], i) => {
       const y = 1.75 + i * 1.55;
@@ -762,7 +762,7 @@ At depth 20 the two families are almost the same. At 56 the plain net is behind 
     const r = fig(s, "fig11_generalisation_gap_cifar10.png", MX + 5.8, 1.7, CW - 5.8, 3.95, "Generalisation gap (test minus training error) versus depth", A(4, "fade", "img"));
     tx(s, [{ text: "Honest nuance: ", options: { bold: true } }, { text: "at 40 epochs, ResNet test error flattens at 9.75–10.43% from depth 32 to 164. Deeper ResNets fit the training set better, but their generalisation gap grows (right). The plain gap shrinks only because plain nets cannot fit the training set at all.", options: {} }],
       { x: MX + 5.8, y: 5.75, w: CW - 5.8, h: 1.0, fontSize: 12.5, color: INK, objectName: A(5, "fade", "n") });
-    tx(s, "No depth we trained showed ResNet degradation. ResNet-1202 was not run (budget).", { x: MX, y: 6.4, w: 5.4, h: 0.4, fontSize: 12, bold: true, color: BLUE, objectName: A(4, "fade", "a") });
+    tx(s, "Matched sweep: no ResNet degradation up to 164 layers. ResNet-218's longer budget cannot separate depth from extra training. ResNet-1202 not run (budget).", { x: MX, y: 6.3, w: 5.4, h: 0.6, fontSize: 11, bold: true, color: BLUE, objectName: A(4, "fade", "a") });
     s.addNotes(`[~60 s] R2: how deep can ResNets go? With exactly the same parameters as the failing plain nets, ResNet training error falls steadily from 13.5 % at depth 8 to 3.1 % at 164. With the full schedule, the 218-layer ResNet reaches 0.01 % training error — it fits essentially every training image — and 7.05 % test error, our best result.
 We found no depth at which ResNets degrade. We could not afford the paper's 1202-layer network, so we cannot say where the limit is.
 One honest nuance: under the short schedule, test error levels off around 10 % from depth 32 onward. Deeper ResNets fit better but generalise similarly, so their generalisation gap grows — the right plot. Depth helps optimisation; it doesn't automatically help generalisation.`);
@@ -770,19 +770,19 @@ One honest nuance: under the short schedule, test error levels off around 10 % f
 
   // ---------------- 19. R5 GRADIENTS AT INIT ----------------
   {
-    const s = slideContent("Results  ·  R5 gradients", "With BN, plain gradients explode rather than vanish", "Results");
+    const s = slideContent("Results  ·  R5 gradients", "Plain-net weight gradients explode rather than vanish", "Results");
     fig(s, "fig5_layer_gradients.png", MX, 1.65, 7.9, 5.15, "Weight-gradient norm per layer at initialisation and after 40 epochs, depths 20, 56 and 110", A(1, "fade", "img"), "left");
     const rx = MX + 8.25, rw = MX + CW - rx;
     const pts = [
-      ["Top row: at initialisation", "Plain (orange) gradient norms grow exponentially toward the input. ResNet (blue) stays flat.", ORANGE],
-      ["Where it peaks", "For every plain depth ≥ 20, the largest gradient is at layer 2, next to the input.", INK],
+      ["Quantity shown: ‖∂L/∂Wₗ‖", "Weight-gradient norm of each layer, input on the left. Activation gradients: next slide.", NAVY],
+      ["Top row: at initialisation", "Plain (orange) grows exponentially toward the input, peaking at layer 2 for every plain depth ≥ 20. ResNet (blue) stays flat.", ORANGE],
       ["How large", "plain-56: 247  ·  plain-110: 3.3 × 10⁵\nplain-164: 2.6 × 10⁹  ·  every ResNet: ≤ 26.8", ORANGE],
-      ["Bottom row: after 40 epochs", "plain-110's first layers fall to ≈ 10⁻⁴, three orders below ResNet-110.", BLUE],
+      ["Bottom row: after 40 epochs", "plain-110's first-layer weight gradients fall to ≈ 10⁻⁴, three orders below ResNet-110.", BLUE],
     ];
+    const ys = [1.7, 2.65, 4.0, 5.05], hs = [0.9, 1.3, 1.0, 1.0];
     pts.forEach(([h, b, col], i) => {
-      const y = 1.75 + i * 1.22;
       tx(s, [{ text: h, options: { bold: true, fontSize: 14, color: col, breakLine: true } }, { text: b, options: { fontSize: 12.5, color: INK } }],
-        { x: rx, y, w: rw, h: 1.15, objectName: A(2 + i, "fade", "p" + i) });
+        { x: rx, y: ys[i], w: rw, h: hs[i], objectName: A(2 + i, "fade", "p" + i) });
     });
     s.addNotes(`[~75 s] Now the key evidence for R5. Each panel shows the gradient norm of every layer, input on the left, output on the right, on a log scale.
 Top row, at initialisation. The ResNet gradients, blue, are flat: every layer gets a gradient of similar size. The plain gradients, orange, GROW exponentially toward the input. At depth 110 the first layers get gradients of about 300,000 — five orders of magnitude above the last layers.
@@ -791,39 +791,42 @@ Bottom row, after 40 epochs: now the opposite. Plain-110's early layers get grad
 This matches theory by Balduzzi et al. 2017 and Yang et al. 2019 on batch-normalised plain networks.`);
   }
 
-  // ---------------- 20. GRADIENT SPREAD vs DEPTH (native log chart) ----------------
+  // ---------------- 20. WEIGHT vs ACTIVATION GRADIENT SPREAD (native log charts) ----------------
   {
-    const s = slideContent("Results  ·  R5 gradient spread", "Only plain nets' gradient spread explodes with depth", "Results");
+    const s = slideContent("Results  ·  R5 activation gradients", "Activation gradients tell the same story", "Results");
     const depths = ["8", "14", "20", "32", "44", "56", "80", "110", "164"];
+    const logOpts = (t, o) => chartBase(Object.assign({ chartColors: [HEX.orange, HEX.blue], lineSize: 2.5, lineDataSymbol: "circle", lineDataSymbolSize: 6,
+      title: t, valAxisLogScaleBase: 10, valAxisMinVal: 1, valAxisMaxVal: 1000000000000, valAxisMajorUnit: 100, valAxisLabelFormatCode: "0E+0",
+      catAxisTitle: "depth (layers)", showCatAxisTitle: true }, o));
+    const cw = (CW - 0.3) / 2;
     s.addChart(pres.charts.LINE, [
       { name: "plain", labels: depths, values: [2.41, 4.68, 5.59, 35.91, 148.4, 2392, 77500, 3400000, 28300000000] },
       { name: "ResNet", labels: depths, values: [6.88, 16.23, 15.74, 26.06, 50.6, 66.76, 71.54, 76.69, 137.4] },
-    ], chartBase({ x: MX, y: 1.7, w: 7.6, h: 5.0, chartColors: [HEX.orange, HEX.blue], lineSize: 2.5, lineDataSymbol: "circle", lineDataSymbolSize: 7,
-      title: "Largest ÷ smallest layer gradient at initialisation (log scale)", valAxisLogScaleBase: 10, valAxisMinVal: 1, valAxisMaxVal: 100000000000,
-      valAxisLabelFormatCode: "0E+0", catAxisTitle: "depth (layers)", showCatAxisTitle: true, objectName: A(1, "fade", "ch") }));
-    const rx = MX + 8.0, rw = MX + CW - rx;
-    const st = [["2.8 × 10¹⁰", "plain-164: ratio between its largest and smallest layer gradient", ORANGE], ["137", "ResNet-164: same measure, at the same depth", BLUE]];
-    st.forEach(([v, l, col], i) => {
-      const y = 1.75 + i * 1.6;
-      card(s, rx, y, rw, 1.42, { objectName: A(2 + i, "fade", "s" + i) });
-      tx(s, v, { x: rx + 0.3, y: y + 0.12, w: rw - 0.6, h: 0.75, fontSize: 34, bold: true, color: col, objectName: A(2 + i, "fade", "sv" + i) });
-      tx(s, l, { x: rx + 0.3, y: y + 0.88, w: rw - 0.6, h: 0.5, fontSize: 12, color: SLATE, objectName: A(2 + i, "fade", "sl" + i) });
-    });
-    tx(s, [{ text: "Interpretation: ", options: { bold: true } }, { text: "with BN, the backward signal in a plain net is badly conditioned: layers live on scales up to ten orders of magnitude apart. In a ResNet the identity term keeps every layer within about two orders, at any depth.", options: {} }],
-      { x: rx, y: 5.1, w: rw, h: 1.6, fontSize: 13, objectName: A(4, "fade", "n") });
-    s.addNotes(`[~45 s] This chart condenses the previous slide into one number per network: the ratio between the largest and smallest layer gradient at initialisation, on a log scale.
-For plain networks the ratio grows exponentially with depth: 5.6 at depth 20, about 2,400 at 56, and 28 billion at 164. For ResNets it stays between 7 and 137 at every depth.
-Our interpretation: the identity term in the residual Jacobian keeps all layers on a common scale, so they can be trained together with one learning rate. This is an interpretation from correlational evidence — I'll come back to that in the limitations.`);
+    ], logOpts("Weight gradients ‖∂L/∂W‖: max ÷ min over layers", { x: MX, y: 1.65, w: cw, h: 3.75, objectName: A(1, "fade", "c1") }));
+    s.addChart(pres.charts.LINE, [
+      { name: "plain", labels: depths, values: [2.085, 4.439, 15.38, 101.8, 686.8, 6264, 184200, 10010000, 96770000000] },
+      { name: "ResNet", labels: depths, values: [1.54, 2.58, 4.243, 9.043, 15.37, 16.95, 25.04, 34.02, 73.95] },
+    ], logOpts("Activation gradients ‖∂L/∂x‖: max ÷ min over blocks", { x: MX + cw + 0.3, y: 1.65, w: cw, h: 3.75, objectName: A(2, "fade", "c2") }));
+    const by = 5.55, bw = (CW - 0.3) / 2;
+    card(s, MX, by, bw, 1.2, { fill: { color: ICE }, line: { color: ICE, width: 0 }, objectName: A(3, "fade", "b1") });
+    tx(s, [{ text: "Same verdict from both quantities.  ", options: { bold: true } },
+      { text: "Plain-164's first block receives ‖∂L/∂x‖ ≈ 4.2 × 10⁸ against 0.0044 at its last block (spread 9.7 × 10¹⁰). ResNets stay between 1.5× and 74× at every depth.", options: {} }],
+      { x: MX + 0.25, y: by + 0.1, w: bw - 0.5, h: 1.0, fontSize: 12.5, valign: "middle", objectName: A(3, "fade", "b1t") });
+    card(s, MX + bw + 0.3, by, bw, 1.2, { objectName: A(4, "fade", "b2") });
+    tx(s, [{ text: "Scope.  ", options: { bold: true } },
+      { text: "Both at initialisation (seed 0, 256 training images, float32). Activation values come from rebuilding the initial networks on CPU with the same probe; its weight gradients match the logged runs (ResNets exactly, plain within 9%). After-training activation gradients were not exported, so later claims use weight gradients.", options: { color: SLATE } }],
+      { x: MX + bw + 0.55, y: by + 0.08, w: bw - 0.5, h: 1.05, fontSize: 11, valign: "middle", objectName: A(4, "fade", "b2t") });
+    s.addNotes(`[~45 s] (key slide)`);
   }
 
   // ---------------- 21. GRADIENTS OVER TRAINING ----------------
   {
-    const s = slideContent("Results  ·  R5 during training", "After warm-up, the early layers of deep plain nets starve", "Results");
+    const s = slideContent("Results  ·  R5 during training", "Deep plain nets: first-layer weight gradients collapse", "Results");
     fig(s, "fig12_gradients_over_training.png", MX, 1.65, CW, 3.6, "First-layer and last-layer gradient norms during training for plain and ResNet", A(1, "fade", "img"));
     const cw = (CW - 0.6) / 3, y = 5.4;
     const cs = [
-      ["plain-110, first conv", "3.4 × 10⁻⁶ – 2.2 × 10⁻⁴", "after warm-up (iteration ≥ 400)", ORANGE],
-      ["ResNet-110, first conv", "0.046 – 0.45", "same period: ~1,000× larger", BLUE],
+      ["plain-110, first-conv ‖∂L/∂W‖", "3.4 × 10⁻⁶ – 2.2 × 10⁻⁴", "after warm-up (iteration ≥ 400)", ORANGE],
+      ["ResNet-110, first-conv ‖∂L/∂W‖", "0.046 – 0.45", "same period: ~1,000× larger", BLUE],
       ["Depth 56", "overlap", "plain 0.023–0.281 vs ResNet 0.038–0.521", SLATE],
     ];
     cs.forEach(([h, v, l, col], i) => {
@@ -912,7 +915,7 @@ So our answer to R3: yes, it generalises. Degradation belongs to the optimisatio
 
   // ---------------- 25. R4 ABLATIONS chart ----------------
   {
-    const s = slideContent("Results  ·  R4 alternative fixes", "No single alternative fix rescues plain-56", "Results");
+    const s = slideContent("Results  ·  R4 alternative fixes", "No tested alternative brought plain-56 near ResNet-56", "Results");
     const labels = ["default (BN, ReLU, He)", "GELU", "orthogonal init", "Xavier init", "grad clipping 1.0", "learning rate 0.01", "tanh", "GroupNorm", "LayerNorm"];
     const plain = [23.23, 18.01, 21.42, 31.69, 29.25, 32.60, 33.30, 46.89, 52.59];
     const res = [9.90, 9.44, 9.96, 9.84, 9.41, 14.42, 18.99, 20.76, 18.36];
@@ -922,7 +925,7 @@ So our answer to R3: yes, it generalises. Degradation belongs to the optimisatio
         valAxisMinVal: 0, valAxisMaxVal: 60, valAxisMajorUnit: 10, valAxisLabelFormatCode: "0", catAxisOrientation: "maxMin", objectName: A(1, "fade", "ch") }));
     const rx = MX + 8.55, rw = MX + CW - rx;
     const pts = [
-      ["Not shown: no normalisation", "plain-56: 90.00% (chance). ResNet-56: diverged in epoch 1 at LR 0.1.", BRICK],
+      ["Not shown: no normalisation", "plain-56: 90.00% (chance). ResNet-56: diverged in epoch 1 at LR 0.1; lower LRs not tried.", BRICK],
       ["Not shown: zero-init last BN", "ResNet only: 11.64% (worse than default here).", SLATE],
       ["Seed noise to judge against", "default sd: plain 1.38, ResNet 0.38. All variants are 1 seed.", SLATE],
       ["Target to beat", "ResNet-56 default: 9.90%. Best plain variant (GELU): 18.01%.", BLUE],
@@ -939,11 +942,11 @@ Important: each variant is a single seed, and plain-56 varies by 1.4 points betw
 
   // ---------------- 26. ABLATION TAKEAWAYS ----------------
   {
-    const s = slideContent("Results  ·  R4 interpretation", "What the alternative fixes can and cannot do", "Results");
+    const s = slideContent("Results  ·  R4 interpretation", "What the tested alternatives did and did not show", "Results");
     const cs = [
       ["FiTrendingUp", "Helps plain-56 a little", TEAL, [["GELU", "23.23 → 18.01"], ["orthogonal init", "→ 21.42"]], "Smoother activations and better-conditioned initial weights ease optimisation, but close less than half of the gap."],
       ["FiTrendingDown", "Hurts plain-56", ORANGE, [["clipping 1.0", "29.25"], ["Xavier", "31.69"], ["LR 0.01", "32.60"], ["tanh", "33.30"], ["GN / LN", "46.89 / 52.59"]], "Clipping and a lower LR slow learning down rather than fixing the conditioning."],
-      ["FiShield", "ResNet-56 is robust…", BLUE, [["init / clip / GELU", "9.41–9.96"], ["tanh", "18.99"], ["LR 0.01", "14.42"], ["no norm", "diverged"]], "…to almost everything except removing normalisation: shortcuts and BN work together."],
+      ["FiShield", "ResNet-56 was robust…", BLUE, [["init / clip / GELU", "9.41–9.96"], ["tanh", "18.99"], ["LR 0.01", "14.42"], ["no norm, LR 0.1", "diverged"]], "…to init, clipping and GELU. Without normalisation it diverged at LR 0.1; lower LRs were not tried, so this does not show shortcuts need BN in general."],
     ];
     const cw = (CW - 0.6) / 3;
     cs.forEach(([ic, h, col, rows, foot], i) => {
@@ -958,7 +961,7 @@ Important: each variant is a single seed, and plain-56 varies by 1.4 points betw
       tx(s, foot, { x: x + 0.3, y: y + 3.15, w: cw - 0.6, h: 0.85, fontSize: 12, color: SLATE, objectName: A(1 + i, "fade", "f" + i) });
     });
     card(s, MX, 6.05, CW, 0.65, { fill: { color: ICE }, line: { color: ICE, width: 0 }, objectName: A(4, "fade", "k") });
-    tx(s, [{ text: "Answer to R4:  ", options: { bold: true } }, { text: "the usual vanishing/exploding-gradient remedies do not replace the identity shortcut at depth 56 (one depth, one setting each, no tuning).", options: {} }],
+    tx(s, [{ text: "Answer to R4:  ", options: { bold: true } }, { text: "under our depth-56 architecture and training settings (one setting, one seed each), none of the evaluated alternatives matched the default ResNet-56. Further tuning may change individual results.", options: {} }],
       { x: MX + 0.3, y: 6.05, w: CW - 0.6, h: 0.65, fontSize: 14, valign: "middle", objectName: A(4, "fade", "kt") });
     s.addNotes(`[~45 s] Summarising R4. A smoother activation, GELU, and orthogonal initialisation help a little, but close less than half the gap. Clipping and a lower learning rate hurt: they slow training down rather than fixing the badly scaled gradients. GroupNorm and LayerNorm were worse than batch norm in this setting.
 On the other side, the ResNet is robust to almost every change — initialisation, clipping, activation — except removing normalisation. So shortcuts and batch norm work together; neither alone is enough.
@@ -982,7 +985,7 @@ Our answer to R4, with the caveat of one depth and one setting each: the common 
     const pts = [
       ["Features matter", "HOG features cut the error of classical models sharply; convolutions are the next big step.", NAVY],
       ["Degradation wastes depth", "plain-56 (23.23%) is worse than the 8-layer small CNN (15.21%) on CIFAR-10 and CIFAR-100.", ORANGE],
-      ["Shortcuts unlock it", "The same 56 layers with shortcuts: 9.90%, best of all methods on every dataset.", BLUE],
+      ["Residual connections help substantially", "ResNet-56 beats the matched plain-56 (9.90 vs 23.23%); ResNet-110 achieves the best results among these configurations.", BLUE],
       ["Vision Transformer (also residual)", "From scratch, 100 epochs: train 0.07%, test 18.64% — it overfits small data.", SLATE],
     ];
     pts.forEach(([h, b, col], i) => {
@@ -1057,7 +1060,7 @@ We verified the demo uses exactly the trained models: re-running all six on the 
   {
     const s = slideContent("Discussion", "So why do residual networks work?", "Discussion");
     const rows = [
-      { col: ORANGE, label: "Plain, deep", steps: ["Product of L Jacobians", "Layer gradients spread over up to 10 orders of magnitude", "Early layers starve after warm-up (≈ 10⁻⁵)", "Training error rises: degradation"] },
+      { col: ORANGE, label: "Plain, deep", steps: ["Product of L Jacobians", "Weight and activation gradients spread over ~10 orders of magnitude at init", "First-layer weight gradients collapse after warm-up (≈ 10⁻⁵)", "Training error rises: degradation"] },
       { col: BLUE, label: "ResNet, same depth", steps: ["Product of (I + Jacobian)", "All layers within ≈ 2 orders of magnitude", "Every layer keeps learning", "Training error falls with depth"] },
     ];
     rows.forEach((r, i) => {
@@ -1086,12 +1089,12 @@ So our answer: depth itself is not the problem; a badly conditioned backward sig
     table(s, [
       ["Claim", "Paper (He et al., 2016)", "Our evidence", "Verdict"],
       ["Deeper plain nets degrade", "plain-56 worse than plain-20", "train 21.98% vs 8.65% (3 seeds)", V("Confirmed", TEAL)],
-      ["Shortcuts fix it", "ResNets gain from depth", "train error falls 8 → 218 layers", V("Confirmed", TEAL)],
+      ["Shortcuts fix it", "ResNets gain from depth", "train error falls 8 → 164 (matched sweep); ResNet-218 trains (separate 182-epoch run)", V("Confirmed", TEAL)],
       ["CIFAR-10 error levels", "8.75 / 7.51 / 7.17 / 6.97", "8.48 / 7.76 / 7.35 / 7.60", V("Close (≤ 0.63)", TEAL)],
-      ["Not vanishing gradients", "BN keeps signals healthy", "no vanishing at init, but explosion up to 2.8×10¹⁰ spread; early layers starve later", V("Refined", BLUE)],
+      ["Not vanishing gradients", "BN keeps signals healthy", "no vanishing at init: weight and block-output gradients both explode toward the input; first-layer weight gradients collapse later", V("Refined", BLUE)],
       ["ResNet responses smaller", "generally smaller", "clear at 110, not at 20 or 56", V("Partly", ORANGE)],
-      ["Critical depth", "not measured", "between 20 and 32 on CIFAR-10", V("New", NAVY)],
-      ["Other datasets / other fixes", "not studied", "holds on CIFAR-100 and SVHN; no tested fix replaces shortcuts", V("New", NAVY)],
+      ["Critical depth", "not measured", "observed between tested depths 20 and 32 (depth 32: 1 seed)", V("New", NAVY)],
+      ["Other datasets / other fixes", "not studied", "holds on CIFAR-100 and SVHN; no tested alternative matched ResNet-56 (1 seed each)", V("New", NAVY)],
     ], { x: MX, y: 1.75, w: CW, colW: [2.7, 2.9, 4.83, 1.7], fontSize: 12.5, rowH: 0.56, objectName: A(1, "fade", "tbl") });
     s.addNotes(`[~45 s] To be clear about what is the paper's and what is ours. We confirmed degradation and the ResNet fix, and our reproduction is close to the paper's numbers.
 We refined the paper's claim about gradients: they don't vanish at initialisation, as the paper said, but they are far from healthy — they explode toward the input, and later the early layers starve.
@@ -1136,7 +1139,7 @@ Others: the laptop going to sleep killed cloud jobs, so we moved to cloud-owned 
       "Ablations: one depth (56), one setting per technique, no tuning; no lower LR tried for the unnormalised ResNet",
       "ResNet-110 at the full recipe and ResNet-1202 not run (budget)",
       "Plain-80/110/164 trained in float32, the rest in float16 (Gate 5 shows plain-110 fails in float32 too)",
-      "Gradient probes show correlation with failure, not a controlled causal test",
+      "Gradient evidence is correlational; activation gradients analysed at initialisation only (training-time claims use weight gradients)",
     ];
     tx(s, lim.map((t, j) => ({ text: t, options: { bullet: { indent: 14 }, breakLine: j < lim.length - 1 } })), { x: MX + 0.3, y: 2.35, w: cw - 0.6, h: 4.25, fontSize: 13, paraSpaceAfter: 7, objectName: A(2, "fade", "lt") });
     const rx = MX + cw + 0.4;
@@ -1166,10 +1169,10 @@ What we learned: measure before you plan, gate before you spend, check that nume
     tx(s, "CONCLUSION", { x: MX, y: 0.45, w: 6, h: 0.32, fontSize: 12, bold: true, color: ICE, charSpacing: 3 });
     tx(s, "Conclusion & Key Takeaways", { x: MX, y: 0.8, w: CW, h: 0.8, fontSize: 32, bold: true, color: WHITE, valign: "middle" });
     const tk = [
-      ["FiTrendingDown", "Plain nets degrade early", "Between 20 and 32 layers on CIFAR-10; at 110 layers they fail on all three datasets."],
-      ["FiLayers", "ResNets turn depth into an asset", "Same parameters, falling training error up to 218 layers (0.01% train, 7.05% test)."],
-      ["FiActivity", "The gradient story", "With BN, plain gradients explode toward the input (up to 2.8×10¹⁰ spread), then early layers starve."],
-      ["FiSliders", "No easy substitute", "Other inits, clipping, lower LR, GN/LN do not replace shortcuts; GELU helps a little."],
+      ["FiTrendingDown", "Plain nets degrade early", "Observed between tested depths 20 and 32 on CIFAR-10; at 110 layers they fail on all three datasets."],
+      ["FiLayers", "ResNets turn depth into an asset", "Same parameters as plain; training error falls up to 164 layers. A separate 182-epoch ResNet-218 trains to 0.01%."],
+      ["FiActivity", "The gradient story", "With BN, plain weight and activation gradients explode toward the input; later first-layer weight gradients collapse."],
+      ["FiSliders", "No tested substitute", "At depth 56 (1 setting, 1 seed each) no alternative matched ResNet-56; tuning might change this."],
       ["FiCheckCircle", "Reproducible and honest", "Close to the paper (≤ 0.63 points); every run logged, failures included."],
     ];
     tk.forEach(([ic, h, b], i) => {
@@ -1284,7 +1287,7 @@ Final message: depth was never the enemy — a badly conditioned backward signal
       ["1  Unit tests", "split stratified/disjoint/reproducible; stats from train only; parameter counts = paper's table; probe = autograd; LR schedule; augmentation; resume gives the same model; divergence detection; trainer never loads the test set; ViT and ablation options train", "14 / 14 passed on a T4"],
       ["2  Smoke runs", "every variant × dataset, 2 epochs on 1,280 images, incl. checkpoint + resume; timing of depths 80 / 164 and ViT", "25 / 27; 2 plain-110 float16 failures"],
       ["3  Interruptions", "(a) cancel ResNet-56 after epoch 2 and relaunch; (b) run hits its own time limit, then resumes", "passed: resumed once, every epoch exactly once"],
-      ["4  Pilot", "full 182-epoch ResNet-20 vs paper; speed vs forecast", "8.44% val (paper 8.75% test); 4.08 s/epoch"],
+      ["4  Pilot", "full 182-epoch ResNet-20 vs paper; speed vs forecast", "8.44% val: rough check only, the paper's 8.75% is test error on a different split; 4.08 s/epoch"],
       ["5  AMP vs float32", "plain-56, plain-110, unnormalised ResNet-56, 5 epochs each in both precisions", "plain-56 agrees (62.46 vs 62.14% val); plain-110 only trains in float32 (89.62%)"],
     ], { x: MX, y: 1.75, w: CW, colW: [2.0, 6.73, 3.4], fontSize: 12, rowH: 0.75 });
     s.addNotes("Gate 5 is the key check that float16 is not what we are measuring as degradation: plain-110 also fails in float32.");
@@ -1377,13 +1380,22 @@ Final message: depth was never the enemy — a badly conditioned backward signal
   }
   // B11 gradient spread table
   {
-    const s = slideContent("Backup  ·  R5 full table", "Per-layer gradient spread at initialisation", "Backup");
+    const s = slideContent("Backup  ·  R5 full table", "Per-layer weight-gradient spread at initialisation", "Backup");
     const rows = [["8", "0.24 / 0.10 / 2.41", "0.85 / 0.12 / 6.88"], ["20", "0.44 / 0.08 / 5.59", "2.01 / 0.13 / 15.74"], ["32", "3.15 / 0.09 / 35.91", "3.82 / 0.15 / 26.06"], ["44", "16.07 / 0.11 / 148.40", "8.82 / 0.17 / 50.60"],
       ["56", "246.70 / 0.10 / 2,392", "11.10 / 0.17 / 66.76"], ["80", "6,623 / 0.09 / 7.75e4", "12.43 / 0.17 / 71.54"], ["110", "3.29e5 / 0.10 / 3.4e6", "12.90 / 0.17 / 76.69"], ["164", "2.65e9 / 0.09 / 2.83e10", "26.81 / 0.20 / 137.40"]];
     table(s, [["Depth", "plain: max / min / ratio", "ResNet: max / min / ratio"], ...rows], { x: MX, y: 1.75, w: 8.4, colW: [1.2, 3.6, 3.6], fontSize: 12.5, rowH: 0.47 });
-    tx(s, "Weight-gradient L2 norm per layer, float32, one fixed batch of 256 CIFAR-10 training images, seed 0. Plain max is at layer 2 for every depth ≥ 20; ResNet max is at the output layer (fc).",
+    tx(s, "Weight-gradient L2 norm ‖∂L/∂Wₗ‖ per layer (not activation gradients), float32, one fixed batch of 256 CIFAR-10 training images, seed 0. Plain max is at layer 2 for every depth ≥ 20; ResNet max is at the output layer (fc).",
       { x: MX + 8.75, y: 1.8, w: CW - 8.75, h: 3, fontSize: 12, color: SLATE });
     s.addNotes("Exact numbers behind the gradient-spread chart.");
+  }
+  // B11b activation gradients
+  {
+    const s = slideContent("Backup  ·  R5 full table", "Block-output (activation) gradients at initialisation", "Backup");
+    const rows = [["8", "0.00907 / 0.00435 / 2.08", "0.00679 / 0.00441 / 1.54"], ["14", "0.0192 / 0.00432 / 4.44", "0.0113 / 0.00437 / 2.58"], ["20", "0.0657 / 0.00427 / 15.4", "0.0185 / 0.00436 / 4.24"], ["32", "0.438 / 0.0043 / 102", "0.0408 / 0.00452 / 9.04"], ["44", "2.96 / 0.0043 / 687", "0.0752 / 0.00489 / 15.4"], ["56", "27 / 0.00431 / 6,264", "0.0823 / 0.00494 / 16.9"], ["80", "812 / 0.00441 / 1.84e5", "0.121 / 0.0049 / 25"], ["110", "4.41e4 / 0.0044 / 1.00e7", "0.163 / 0.00487 / 34"], ["164", "4.23e8 / 0.00437 / 9.68e10", "0.402 / 0.00563 / 74"]];
+    table(s, [["Depth", "plain: first / last block / max÷min", "ResNet: first / last block / max÷min"], ...rows], { x: MX, y: 1.75, w: 8.4, colW: [1.2, 3.6, 3.6], fontSize: 12.5, rowH: 0.47 });
+    tx(s, "‖∂L/∂x‖ at each residual / plain block output (after the block's last ReLU), CIFAR-10, seed 0, 256 training images, float32, at initialisation. Re-measured on CPU with the project's probe (analysis/block_grad_init.py, table block_output_grad_init); in the same pass its weight gradients matched the logged runs (ResNets exactly, plain within 9%). Each later stage has 4× fewer pixels and 2× more channels, so block outputs shrink by 2× in size per stage; this moves norms by only ~2× overall, far below the plain spreads.",
+      { x: MX + 8.75, y: 1.8, w: CW - 8.75, h: 4.8, fontSize: 11.5, color: SLATE });
+    s.addNotes("Activation-gradient numbers behind the right-hand chart on the activation-gradients slide.");
   }
   // B12 reproduce
   {

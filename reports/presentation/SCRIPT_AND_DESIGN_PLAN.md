@@ -1,7 +1,7 @@
 # Why Do Residual Networks Work? — Slide-by-slide script and design plan
 
 Companion to `ResNet_Presentation.pptx`. Speaker: KHAN MD SELIM. Talk length: about 20 minutes
-(slides 1–33), then questions. Slides 34–49 are backup slides, shown only if asked.
+(slides 1–33), then questions. Slides 34–50 are backup slides, shown only if asked.
 Each note has a **SAY** part (the spoken script, ~2,100 words ≈ 17–18 min at a calm pace) and an
 **IF ASKED** part (detail for questions, not spoken).
 
@@ -32,7 +32,7 @@ Each note has a **SAY** part (the spoken script, ~2,100 words ≈ 17–18 min at
 | Slack for slide changes, animations and a short live demo | | 1.5 |
 | **Total** | | **≈ 20** |
 
-The bracketed time at the start of each note is the target for that slide. If running a full live demo, take the time from slide 25's examples.
+The bracketed time at the start of each note is the target for that slide. If running a full live demo, take the time from slide 26's examples.
 
 ## Slide-by-slide script
 
@@ -63,8 +63,8 @@ IF ASKED: Option A shortcut = identity; when the size halves we subsample by 2 a
 
 ### Slide 7: Why the shortcut should help the backward signal
 
-[~40 s] SAY: Why should that matter for training? By the chain rule, the gradient at the input of a plain net is a product of L Jacobians — a product that can explode or vanish exponentially with depth. In a ResNet every factor is I plus the Jacobian, so one term reaches every layer directly. We turned this into a measurable question: we record every layer's gradient, plain versus ResNet, through the whole of training.
-IF ASKED: Expanding the product gives 2^L paths of different lengths — the "ensemble of shallow networks" view of Veit et al. (2016).
+[~40 s] SAY: Why should that matter for training? By the chain rule, the gradient with respect to the activations at the input of a plain net is a product of L Jacobians — a product that can explode or vanish exponentially with depth. In a ResNet every factor is I plus the Jacobian, so one term reaches every layer directly. One distinction we keep all the way through: this formula is about ACTIVATION gradients, dL/dx. We measured those at every block output, and separately the WEIGHT gradients, dL/dW, of every layer. They are related but not the same, and each chart says which one it shows.
+IF ASKED: dL/dW of a conv layer is built from dL/dx at its output and the layer's input activations, so a large weight gradient can come from either factor. Expanding the residual product gives 2^L paths of different lengths (Veit et al. 2016).
 
 ### Slide 8: Six research questions set by the teacher
 
@@ -86,11 +86,12 @@ IF ASKED: Our 164 uses basic blocks, so we call it basic-164; the paper's ResNet
 
 ### Slide 12: A gradient probe built into every run
 
-[~25 s] SAY: For R5 we built a gradient probe into the trainer. At fixed points — densely during warm-up, then every epoch — it measures every layer's gradient on one fixed batch, in float32, without changing training. A unit test checks it against autograd.
+[~25 s] SAY: For R5 we built a gradient probe into the trainer. On one fixed batch, in float32, without changing training, it records two quantities: the weight gradient of every layer, and the activation gradient at every block output. The weight gradients were exported for every run; the activation gradients at initialisation we re-measured on CPU with the same probe.
+IF ASKED: The CPU rebuild uses the same seed, the same 256 training images and the same code; its weight gradients match the logged GPU runs exactly for ResNets and within 9 % for plain nets (deep plain nets amplify tiny float differences).
 
 ### Slide 13: Cloud pipeline with five safety gates before any full run
 
-[~35 s] SAY: Training ran on cloud T4 GPUs from a laptop. Before spending real money, five gates had to pass: unit tests, smoke runs of every variant, a kill-and-resume test, a full pilot run, and a float16-versus-float32 check. Two smoke runs failed — and that failure turned out to be a real finding, which I'll show in the challenges section.
+[~35 s] SAY: Training ran on cloud T4 GPUs from a laptop. Before spending real money, five gates had to pass: unit tests, smoke runs of every variant, a kill-and-resume test, a full pilot run, and a float16-versus-float32 check. The pilot's 8.44 % is VALIDATION error, so it was only a rough sanity check against the paper's 8.75 % test error — the proper test-to-test comparison comes on the reproduction slide. Two smoke runs failed, and that failure turned out to be a real finding.
 
 ### Slide 14: What we ran, and what it cost
 
@@ -98,30 +99,30 @@ IF ASKED: Our 164 uses basic blocks, so we call it basic-164; the paper's ResNet
 
 ### Slide 15: Our reproduction lands close to the paper
 
-[~35 s] SAY: First, the reproduction. With the exact 182-epoch recipe, our test errors for ResNet-20 to 56 are within 0.63 points of the paper. These are single runs, and our own seed spread at depth 56 is 0.38, so I'd call this close, not identical. We also trained a 218-layer ResNet: 0.01 % training error, 7.05 % test error — our best result.
+[~35 s] SAY: First, the reproduction — test error against the paper's test error. With the exact 182-epoch recipe, ResNet-20 to 56 are within 0.63 points of the paper. These are single runs, and our 40-epoch ResNet-56 runs vary by 0.38 between seeds, so I'd call this close, not identical. We also trained a 218-layer ResNet with the same 182-epoch budget: 0.01 % training error, 7.05 % test — one seed, and with no plain-218 to compare against.
 IF ASKED: Known differences: 45k training images, warm-up on every run, std normalisation, float16.
 
-### Slide 16: Plain networks degrade from between 20 and 32 layers
+### Slide 16: Plain nets begin to degrade between 20 and 32 layers
 
-[~50 s] SAY: R1, the central result. Left is training error, right test error, against depth. The plain network is best at 14 layers. Then its training error climbs: 10.5 % at 32, 22 % at 56, and from 80 layers it barely learns — at 164 it is at chance. The ResNet goes the other way, down to 3 % training error. So: on CIFAR-10, plain networks begin to degrade between 20 and 32 layers, and because training error rises, it is degradation, not overfitting.
-IF ASKED: Depth 32 is outside the seed spread measured at depth 20 (sd 0.38 test).
+[~50 s] SAY: R1, the central result. Left is training error, right test error, against depth. The plain network is best at 14 layers. Then its training error climbs: 10.5 % at 32, 22 % at 56, and from 80 layers it barely learns — at 164 it is at chance. The ResNet goes the other way, down to 3 % training error. So, among the depths we tested, plain networks begin to degrade between 20 and 32 layers on CIFAR-10. Plain-20 has three seeds, 12.92 plus or minus 0.19 test error; plain-32 has one seed at 14.41. So this is an observed transition between tested depths, not a precisely measured critical depth. And because training error rises, it is degradation, not overfitting.
+IF ASKED: The ±0.38 we quote elsewhere is ResNet-56's seed spread, not plain-20's. A finer depth grid and more seeds at 26–32 layers would pin the transition down.
 
-### Slide 17: ResNets kept improving as deep as we could afford
+### Slide 17: ResNet training error kept falling up to 164 layers
 
-[~35 s] SAY: R2. With the same parameters as the failing plain nets, ResNet training error falls at every depth, and ResNet-218 fits essentially every training image. We found no depth where ResNets degrade; we could not afford the paper's 1202 layers. One honest nuance: at 40 epochs, test error flattens around 10 % from depth 32 — deeper ResNets fit better, but their generalisation gap grows.
+[~35 s] SAY: R2. In the matched 40-epoch sweep, with the same parameters as the failing plain nets, ResNet training error falls at every depth up to 164 layers. Separately, a 218-layer ResNet trained for 182 epochs reaches 0.01 % training error. That run had a longer budget and no plain-218 partner, so it shows that 218 layers train, but it cannot separate the effect of depth from the extra training. One more nuance: at 40 epochs, test error flattens around 10 % from depth 32 — deeper ResNets fit better, but their generalisation gap grows.
 
-### Slide 18: With BN, plain gradients explode rather than vanish
+### Slide 18: Plain-net weight gradients explode rather than vanish
 
-[~50 s] SAY: R5, the key evidence. Each panel shows every layer's gradient, input on the left, log scale. Top row, at initialisation: ResNet gradients are flat. Plain gradients GROW toward the input — at depth 110 the first layers get gradients of about 300,000. So the paper is right that they don't vanish — with batch norm they explode. But no single learning rate can suit layers that differ by a factor of a million. Bottom row, after training: plain-110's early layers are down to 10 to the minus 4 — they have stopped learning.
-IF ASKED: Consistent with theory for batch-normalised plain nets: Balduzzi et al. 2017, Yang et al. 2019.
+[~45 s] SAY: R5. This figure shows WEIGHT gradients: the norm of dL/dW for every layer, input on the left, log scale. Top row, at initialisation: ResNet weight gradients are flat. Plain weight gradients GROW toward the input — at depth 110 the first layers get about 300,000. Bottom row, after 40 epochs: the opposite — plain-110's first layers are down to 10 to the minus 4. On its own, a weight-gradient explosion does not prove that the activation gradients explode, because a weight gradient also depends on the layer's input. So on the next slide we check the activation gradients directly.
 
-### Slide 19: Only plain nets' gradient spread explodes with depth
+### Slide 19: Activation gradients tell the same story
 
-[~30 s] SAY: One number per network: the ratio between the largest and smallest layer gradient at initialisation. For plain nets it grows exponentially — 28 billion at 164 layers. For ResNets it stays between 7 and 137 at every depth. Our interpretation: the identity term keeps all layers on a common scale.
+[~45 s] SAY: Left: the spread of WEIGHT gradients across layers, largest divided by smallest. Right: the same for ACTIVATION gradients, dL/dx at every block output — the quantity in the chain-rule formula. Both say the same thing. In plain nets the spread grows exponentially with depth: at 164 layers the first block receives an activation gradient of about 400 million against 0.004 at the last block. In ResNets the spread stays below 74 at every depth. So with batch norm, the backward signal in plain nets does not vanish at initialisation — it explodes toward the input, and the layers live on wildly different scales. No single learning rate can suit all of them.
+IF ASKED: Measured at initialisation only. The activation values come from rebuilding the initial networks on CPU with the same probe, seed and images; the weight gradients from that rebuild match the logged runs (ResNets exactly, plain within 9 %). The after-training activation gradients were recorded in the cloud but not exported, so our training-time claims use weight gradients. Consistent with Balduzzi et al. 2017 and Yang et al. 2019.
 
-### Slide 20: After warm-up, the early layers of deep plain nets starve
+### Slide 20: Deep plain nets: first-layer weight gradients collapse
 
-[~30 s] SAY: Over the whole run, the initial explosion disappears after warm-up. At depth 56 plain and ResNet then look alike. But plain-110's first layer gets about a thousand times less gradient than ResNet-110's for the entire run. This is one seed per depth — an observation consistent with our explanation, not proof of cause.
+[~30 s] SAY: Over the whole run — and this is weight gradients again — the initial explosion disappears after warm-up. At depth 56, plain and ResNet then look alike. But plain-110's first-layer weight gradient stays about a thousand times smaller than ResNet-110's for the entire run, so those layers barely change. This is one seed per depth: an observation consistent with our explanation, not proof of cause.
 
 ### Slide 21: The same pattern on all three datasets
 
@@ -131,17 +132,17 @@ IF ASKED: Consistent with theory for batch-normalised plain nets: Balduzzi et al
 
 [~30 s] SAY: Why? CIFAR-100 is the hardest fit, so any optimisation handicap costs accuracy at once. SVHN is easier; plain-56 still gets there, until 110 layers. SVHN is imbalanced, so we also report balanced error: plain-110 is at 90 % — it mostly predicts common digits. So degradation belongs to the optimisation; the dataset decides how early it bites.
 
-### Slide 23: No single alternative fix rescues plain-56
+### Slide 23: No tested alternative brought plain-56 near ResNet-56
 
-[~40 s] SAY: R4: can other fixes replace the shortcut? At depth 56, one change at a time. Nothing brings plain-56 near the ResNet's 9.9 %. The best is GELU at 18 %, then orthogonal init at 21. Clipping, Xavier, a lower learning rate and tanh make it worse; GroupNorm and LayerNorm much worse; with no normalisation it learns nothing. Each variant is one seed, and plain-56 varies by 1.4 points between seeds, so only large differences count.
+[~40 s] SAY: R4: can other techniques do the shortcut's job? At depth 56, one change at a time. None of the alternatives we tested brought plain-56 near the ResNet's 9.9 %. The best was GELU at 18 %, then orthogonal init at 21. Clipping, Xavier, a lower learning rate and tanh were worse; GroupNorm and LayerNorm much worse; with no normalisation plain-56 learned nothing. Each variant is one setting and one seed, and plain-56 varies by 1.4 points between seeds, so only large differences count.
 
-### Slide 24: What the alternative fixes can and cannot do
+### Slide 24: What the tested alternatives did and did not show
 
-[~25 s] SAY: In short: better activations and initialisation help a little but close less than half the gap; clipping and a lower learning rate slow learning instead of fixing it. The ResNet is robust to almost every change — except removing normalisation. Shortcuts and batch norm work together.
+[~30 s] SAY: The precise conclusion: under our depth-56 architecture and training settings, none of the evaluated alternatives matched the default ResNet. Further tuning might change individual results — for example a different clipping threshold or learning rate. The ResNet was robust to initialisation, clipping and activation. Without normalisation it diverged at learning rate 0.1, but we did not try a lower learning rate, so we cannot say residual networks are inherently incompatible with removing normalisation.
 
 ### Slide 25: In context: from the perceptron to ResNet
 
-[~35 s] SAY: For context: the perceptron gets 72 % error on CIFAR-10; HOG features help classical models; a small 8-layer CNN reaches 15 %. The striking point: plain-56 is WORSE than that small CNN — degradation wastes the depth. Add shortcuts and the same 56 layers are the best model on every dataset. A small Vision Transformer, also residual, overfits when trained from scratch on small data.
+[~35 s] SAY: For context: the perceptron gets 72 % error on CIFAR-10; HOG features help classical models; a small 8-layer CNN reaches 15 %. The striking point: plain-56 is WORSE than that small CNN — degradation wastes the depth. Residual connections substantially improve things: ResNet-56 beats the matched plain-56, 9.9 versus 23.2 %, and ResNet-110 has the best results among these configurations on all three datasets. A small Vision Transformer, also residual, overfits when trained from scratch on small data.
 
 ### Slide 26: Demo: see degradation on a single image
 
@@ -150,11 +151,11 @@ IF RUNNING LIVE: python demo/app_gradio.py, open http://127.0.0.1:7860, pick a r
 
 ### Slide 27: So why do residual networks work?
 
-[~40 s] SAY: Putting it together. In a deep plain net, the backward signal is a product of many Jacobians. With batch norm it explodes toward the input, so layers live on wildly different scales; after warm-up, the early layers starve; training error rises. In a ResNet, every factor contains the identity, all layers stay on a common scale, and every layer keeps learning. Our answer: depth is not the problem — a badly conditioned backward signal is. This is our interpretation of correlational evidence, consistent with theory.
+[~40 s] SAY: Putting it together. In a deep plain net, the backward signal is a product of many Jacobians. With batch norm it does not vanish at initialisation — both activation and weight gradients explode toward the input, so layers live on scales about ten orders of magnitude apart. Later, the first-layer weight gradients of the deepest plain nets collapse, and training error rises. In a ResNet every factor contains the identity, all layers stay on a common scale, and training error falls with depth. Our answer: depth is not the problem — a badly conditioned backward signal is. This is our interpretation of correlational evidence, consistent with theory.
 
 ### Slide 28: What we confirmed, refined and added
 
-[~25 s] SAY: To separate the paper from our work: we confirmed degradation and the ResNet fix, and reproduced the numbers closely. We refined the gradient claim — no vanishing at first, but explosion, then starvation. The smaller-responses claim holds only in part. Critical depth, the three datasets and the ablations are new.
+[~25 s] SAY: To separate the paper from our work: we confirmed degradation and the ResNet fix, and reproduced the test errors closely. We refined the gradient claim: no vanishing at initialisation, but explosion — seen in both weight and activation gradients — and a later collapse of first-layer weight gradients. The smaller-responses claim holds only in part. The transition depth, the three datasets and the ablations are new, each with the limits we state.
 IF ASKED (layer responses): plain-110's first block reaches std 538 vs ResNet-110 < 0.94; at depth 20 the ResNet's largest response is slightly larger (1.16 vs 1.12). See backup slides.
 
 ### Slide 29: Challenges, Limitations & Lessons Learned
@@ -167,7 +168,7 @@ IF ASKED (layer responses): plain-110's first block reaches std 538 vs ResNet-11
 
 ### Slide 31: Conclusion & Key Takeaways
 
-[~35 s] SAY: To conclude. Plain networks degrade early — between 20 and 32 layers on CIFAR-10 — and fail at 110 layers on every dataset. ResNets with the same parameters turn depth into an asset, down to 0.01 % training error at 218 layers. The gradients explain why: they explode toward the input, then the early layers starve. Common remedies don't replace the shortcut. Final message: depth was never the enemy — a badly conditioned backward signal was. One "+ x" fixes it.
+[~35 s] SAY: To conclude. Plain networks begin to degrade between the tested depths 20 and 32 on CIFAR-10, and fail at 110 layers on every dataset. ResNets with the same parameters keep lowering training error up to 164 layers, and a separate longer run shows 218 layers train fine. The gradients explain why: in plain nets, activation and weight gradients explode toward the input, and later the first layers stop receiving useful gradient. In our tests at depth 56, no alternative matched the shortcut. Final message: depth was never the enemy — a badly conditioned backward signal was. One "+ x" fixes it.
 
 ### Slide 32: References
 
@@ -239,10 +240,14 @@ Heatmap version of the per-layer gradients at depth 56.
 
 Loss curves behind the error curves.
 
-### Slide 48: Per-layer gradient spread at initialisation
+### Slide 48: Per-layer weight-gradient spread at initialisation
 
 Exact numbers behind the gradient-spread chart.
 
-### Slide 49: Code structure and how to reproduce
+### Slide 49: Block-output (activation) gradients at initialisation
+
+Activation-gradient numbers behind the right-hand chart on the activation-gradients slide.
+
+### Slide 50: Code structure and how to reproduce
 
 Where everything lives, and how the results can be regenerated.
